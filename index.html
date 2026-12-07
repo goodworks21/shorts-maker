@@ -61,7 +61,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #cv.pan{cursor:grab;touch-action:none}#cv.pan:active{cursor:grabbing}
 .note{font-size:13px;color:var(--mut);text-align:center;margin:10px 0 0}
 </style>
-<header class="top"><span class="logo">쇼츠<i>.</i>메이커</span><span class="mut">사진·영상 + 자막 + 음악 → 세로(9:16)·가로(16:9) 영상 파일</span><button class="b modebtn" id="modeBtn" hidden type="button"></button><button class="b instbtn" id="instApp" hidden type="button"></button></header>
+<header class="top"><span class="logo">쇼츠<i>.</i>메이커</span><button class="b modebtn" id="modeBtn" hidden type="button"></button><button class="b instbtn" id="instApp" hidden type="button"></button></header>
 <main class="app">
 <style>
 .lcol{display:flex;flex-direction:column;gap:12px;min-height:0}.lcol .trwin{flex:1 1 auto;min-height:0}
@@ -227,7 +227,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
     </div>
     <hr style="border:0;border-top:1px solid var(--line);margin:6px 0 16px">
     <div class="navy red">
-    <label class="f"><span class="sttl"><b style="color:#fff;font-size:16px;font-weight:700">자막 내용</b> <small id="subHint" hidden style="display:none">타임라인에서 자막 클립을 클릭하면 여기서 고칠 수 있어요</small></span><textarea id="subTx" rows="2" placeholder="자막 트랙 빈 곳을 더블클릭해 자막을 만든 뒤 여기서 고치세요" style="min-height:52px;font-size:13px;line-height:18px;padding:6px 8px;border-radius:8px"></textarea></label>
+    <label class="f"><span class="sttl"><b style="color:#fff;font-size:16px;font-weight:700">자막 내용</b> <small id="subHint" hidden style="display:none">타임라인에서 자막 클립을 클릭하면 여기서 고칠 수 있어요</small></span><textarea id="subTx" rows="2" style="min-height:52px;font-size:13px;line-height:18px;padding:6px 8px;border-radius:8px"></textarea></label>
     <div class="row" hidden style="display:none"><button class="b" id="subAdd">빨간 선 위치에 추가</button><span class="msg" id="subMsg"></span></div>
     <div class="g2">
     <label class="f" hidden style="display:none"><span>자막 크기 <small id="szv"></small></span><input type="range" data-k="st.size" min="48" max="140" step="2"></label>

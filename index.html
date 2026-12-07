@@ -794,8 +794,9 @@ inner.addEventListener('pointermove',e=>{if(dg&&e.pointerType==='mouse'&&e.butto
   renderTL();cutMsg(`배경 음악: ${fmt(b.a)}부터 ${b.len.toFixed(1)}초`);return}
  const T=total(),d=(x-dg.x0)/pxs,o=dg.o;if(!dg.moved){if(Math.abs(x-dg.x0)<3)return;snap();dg.moved=true}
  const dd=d*dg.sc,fin=v=>+v.toFixed(3);
- const sn=v=>dg.sc===1&&!dg.vs?snapV(v):v;
- if(dg.m==='mv'){const len=dg.b-dg.a;let a=Math.max(dg.lo,Math.min(dg.hi-len,dg.a+dd));const e2=sn(a+len);if(e2!==a+len&&e2-len>=dg.lo)a=e2-len;o.a=+a.toFixed(3);o.b=fin(a+len)}
+ const thr=SNAPPX/pxs,cands=[dg.lo,dg.hi,0,vTot(),t].filter(v=>v!=null&&isFinite(v)&&v<1e8);
+ const sn=v=>{if(dg.sc!==1||dg.vs)return v;for(const c of cands)if(Math.abs(v-c)<thr){showSnap(c);return c}return v};
+ if(dg.m==='mv'){const len=dg.b-dg.a;let a=Math.max(dg.lo,Math.min(dg.hi-len,dg.a+dd));const s1=sn(a);if(s1!==a&&s1>=dg.lo-1e-9&&s1+len<=dg.hi+1e-9)a=s1;else{const e2=sn(a+len);if(e2!==a+len&&e2-len>=dg.lo-1e-9&&e2<=dg.hi+1e-9)a=e2-len}a=Math.max(dg.lo,Math.min(dg.hi-len,a));o.a=+a.toFixed(3);o.b=fin(a+len)}
  else if(dg.m==='l')o.a=+Math.max(dg.lo,Math.min(dg.b-.3,sn(dg.a+dd))).toFixed(3);
  else o.b=fin(Math.max(dg.a+.3,Math.min(dg.hi,sn(dg.b+dd))));
  if(dg.xv&&dg.m==='l')o.in=+(dg.in0+(o.a-dg.a)).toFixed(3);if(dg.xv)xSync(true);
@@ -988,8 +989,8 @@ function envOpen(){if(!P.bgm){cutMsg('배경 음악을 먼저 넣어 주세요.'
 function insClip(k,at0,text){let T0=Math.max(0,+at0.toFixed(3));let L,mk2;
  if(k==='tsub'){L=P.tsubs||(P.tsubs=[]);mk2=(a,b)=>({a,b,text:text||'새 자막',tr:'cut'})}else{L=clips(OVO(k));mk2=(a,b)=>{const c={id:uid++,a,b,tr:'cut'};if(k!=='logo')c.text=text??((k==='hook'?P.hook:P.foot).trim()||'새 제목');return c}}
  if((k==='hook'||k==='foot')&&!(k==='hook'?P.hook:P.foot).trim()){const o=OVO(k);if(clips(o).some(q=>q.text==null)){o.clips=clips(o).filter(q=>q.text!=null);L=o.clips}}
- if(!L.length)T0=0;
- const ends=q=>q.b==null?Math.max(oEnd(),q.a):q.b;if(L.some(q=>T0>=q.a&&T0<ends(q)-.05)){cutMsg('이미 클립이 있는 자리예요. 빈 곳에 넣어 주세요.');return null}
+ const ends=q=>q.b==null?Math.max(oEnd(),q.a):q.b;
+ {const vis=L.filter(q=>ends(q)>q.a+1e-6);if(!vis.length){if(L.length&&k!=='tsub'){const o=OVO(k);o.clips=clips(o).filter(q=>q.b!=null);L=o.clips}T0=0}}if(L.some(q=>T0>=q.a&&T0<ends(q)-.05)){cutMsg('이미 클립이 있는 자리예요. 빈 곳에 넣어 주세요.');return null}
  const nx=L.filter(q=>q.a>T0).sort((a,b)=>a.a-b.a)[0],b=Math.min(T0+3,nx?nx.a:1e9);if(b-T0<.2){cutMsg('다음 클립과 너무 가까워요.');return null}
  snap();if((k==='hook'||k==='foot')&&!(k==='hook'?P.hook:P.foot).trim()){const o=OVO(k);o.clips=clips(o).filter(q=>q.text!=null);L=o.clips}if(k==='logo'){P.logo.on=true;$('[data-k="logo.on"]').checked=true}if(k==='hook'){P.hs.on=true;$('[data-k="hs.on"]').checked=true}if(k==='foot'){P.fs.on=true;$('[data-k="fs.on"]').checked=true}
  const q=mk2(T0,+b.toFixed(3));L.push(q);L.sort((x,y)=>x.a-y.a);selC={k,id:0,ci:L.indexOf(q)};renderHeads();renderTL();if(!playing)render(t);save();return q}
@@ -1123,7 +1124,7 @@ function ovGuide(W,H){const u=Math.min(W,H)/1080,hk=(ovDrag&&ovDrag.k)||ovHov;if
 cv.addEventListener('pointerdown',e=>{if(e.button)return;const ck=ovCorner(e);if(ck){e.preventDefault();e.stopImmediatePropagation();pause();snap();cv.setPointerCapture(e.pointerId);const o=OVK[ck](),b=HB[ck],r=cv.getBoundingClientRect(),sx=cv.width/r.width,cx=cv.width/2+(o.x||0)*cv.width;ovDrag={k:ck,o,rs:1,cx,cy:b.cy,d0:Math.max(8,Math.hypot((e.clientX-r.left)*sx-cx,(e.clientY-r.top)*sx-b.cy)),v0:o[OVS[ck][0]]??OVS[ck][3],moved:false};return}const k=ovHit(e);if(!k)return;e.preventDefault();e.stopImmediatePropagation();pause();snap();cv.setPointerCapture(e.pointerId);const o=OVK[k](),y0=k==='hook'?(o.y??PRE(o.pos,false)):k==='foot'?(o.y??PRE(o.pos,true)):k==='sub'?(o.y??74):o.y;ovDrag={k,o,x0:e.clientX,y0:e.clientY,ox:o.x||0,oy:y0,moved:false}},true);
 cv.addEventListener('pointermove',e=>{if(ovDrag&&e.pointerType==='mouse'&&e.buttons===0){ovDrag=null;render(t);save();return}if(!ovDrag){if(ttDrag||pd)return;const ck=ovCorner(e);if(ck){cv.style.cursor='nwse-resize';return}const h=ovHit(e);if(h!==ovHov){ovHov=h;if(!playing)render(t)}if(h)cv.style.cursor='move';return}e.stopImmediatePropagation();const r=cv.getBoundingClientRect(),d=ovDrag,o=d.o;if(d.rs){const sx=cv.width/r.width,dd=Math.hypot((e.clientX-r.left)*sx-d.cx,(e.clientY-r.top)*sx-d.cy);d.moved=true;ovSize(d.k,d.v0*dd/d.d0);render(t);return}let x=d.ox+(e.clientX-d.x0)/r.width,y=d.oy+(e.clientY-d.y0)/r.height*100;if(Math.abs(x)<.015)x=0;d.moved=true;o.x=+Math.max(-.45,Math.min(.45,x)).toFixed(4);o.y=+Math.max(2,Math.min(98,y)).toFixed(2);render(t)},true);
 ['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>{if(!ovDrag)return;e.stopImmediatePropagation();const d=ovDrag;ovDrag=null;render(t);if(d.moved){save();cutMsg(d.rs?`${OVN[d.k]} 크기를 바꿨어요.`:`${OVN[d.k]} 위치를 옮겼어요. 가운데 근처에서는 가운데에 딱 맞춰져요.`)}},true));
-cv.addEventListener('pointerleave',()=>{if(ovHov&&!ovDrag){ovHov=null;if(!playing)render(t)}});
+cv.addEventListener('pointerleave',e=>{if(e.pointerType==='touch')return;if(ovHov&&!ovDrag){ovHov=null;if(!playing)render(t)}});
 {let wS=0;cv.addEventListener('wheel',e=>{if(ttHit(e))return;const k=ovHit(e);if(!k)return;e.preventDefault();e.stopImmediatePropagation();const n=Date.now();if(n-wS>800)snap();wS=n;pause();const [f,,,df]=OVS[k],o=OVK[k]();ovHov=k;ovSize(k,(o[f]??df)*Math.exp(-e.deltaY*.0008));render(t);save();clearTimeout(cv._wt);cv._wt=setTimeout(()=>cutMsg(`${OVN[k]} 크기를 바꿨어요.`),300)},{passive:false,capture:true})}
 
 window.__dbg=()=>({t,pxs,gaps:P.scenes.map(x=>x.gap||0),durs:P.scenes.map(x=>x.dur)});
@@ -1169,16 +1170,20 @@ $('#tAddV').onclick=()=>$('#addVIn').click();
 $('#addVIn').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length){window._dropAt=0;addFiles(f)}};
 cv.addEventListener('click',()=>{if(document.documentElement.classList.contains('touch')&&total()<=0)$('#addVIn').click()});
 /* pinch on preview: titles, subtitles, logo, feature titles, video zoom */
-{const PH=$('#phone'),pts=new Map();let pz=null;
+{const PH=$('#phone'),pts=new Map();let pz=null,tap=null;window.tSel=null;
  const mid=()=>{const a=[...pts.values()];return{clientX:(a[0].x+a[1].x)/2,clientY:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}};
- PH.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||e.target!==cv)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size!==2)return;
+ PH.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||e.target!==cv)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===1)tap={x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};else tap=null;if(pts.size!==2)return;
   e.stopPropagation();e.preventDefault();ttDrag=null;ovDrag=null;pd=null;pause();const m=mid();if(m.d<10)return;snap();
+  if(tSel&&tSel.k==='ov'&&HB[tSel.ov]){const [f,,,df]=OVS[tSel.ov];pz={k:'ov',ov:tSel.ov,v0:OVK[tSel.ov]()[f]??df,d0:m.d};return}
+  if(tSel&&tSel.k==='tt'&&tSel.c&&t>=tSel.c.a&&t<tSel.c.b){pz={k:'tt',c:tSel.c,v0:tSel.c.s||1,d0:m.d};return}
   const th=ttHit(m);if(th){pz={k:'tt',c:th.c,v0:th.c.s||1,d0:m.d};return}
   const ok=ovHit(m);if(ok){const [f,,,df]=OVS[ok];pz={k:'ov',ov:ok,v0:OVK[ok]()[f]??df,d0:m.d};return}
   const sc=shown();if(media(sc))pz={k:'vid',s:sc,v0:sc.z||1,d0:m.d}},true);
- PH.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pz||pts.size<2)return;e.stopPropagation();
+ PH.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap=null;if(!pz||pts.size<2)return;e.stopPropagation();
   const r=mid().d/pz.d0;if(pz.k==='tt'){pz.c.s=+Math.max(.3,Math.min(2.5,pz.v0*r)).toFixed(3);render(t)}else if(pz.k==='ov'){ovSize(pz.ov,pz.v0*r);render(t)}else setZ(pz.s,pz.v0*r)},true);
- const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pz){e.stopPropagation();if(pts.size<2){const k=pz.k;pz=null;save();render(t);cutMsg(k==='vid'?'영상 확대를 바꿨어요.':'크기를 바꿨어요.')}}};
+ const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+  if(tap&&tap.id===e.pointerId&&e.type==='pointerup'&&performance.now()-tap.t<450&&!pz){const m={clientX:tap.x,clientY:tap.y};tap=null;const th=ttHit(m),ok=th?null:ovHit(m);
+   if(th){tSel={k:'tt',c:th.c};ovHov=null;cutMsg('피처링 타이틀을 골랐어요. 두 손가락으로 벌리거나 오므려 크기를 바꾸세요.')}else if(ok){tSel={k:'ov',ov:ok};ovHov=ok;cutMsg(`${OVN[ok]}을(를) 골랐어요. 화면 어디서든 두 손가락으로 벌리거나 오므려 크기를 바꾸세요.`)}else{if(tSel){tSel=null;ovHov=null}}render(t)}if(pz){e.stopPropagation();if(pts.size<2){const k=pz.k;pz=null;save();render(t);cutMsg(k==='vid'?'영상 확대를 바꿨어요.':'크기를 바꿨어요.')}}};
  ['pointerup','pointercancel'].forEach(n=>PH.addEventListener(n,up,true))}
 /* pinch on timeline: zoom; long press: same as double-click */
 {const pts=new Map();let pz=null,lp=null;

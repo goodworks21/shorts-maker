@@ -277,8 +277,9 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
 </div></div>
 <div class="dlg" id="expDlg" hidden role="dialog" aria-modal="true" aria-label="영상 파일로 내보내기"><div class="dbox tab">
   <button class="x" id="expX" aria-label="닫기">×</button>
-    <h2>영상 파일로 내보내기</h2>
-    <label class="f"><span>해상도</span><select id="res"></select></label>
+    <h2 id="expH">영상 파일로 내보내기</h2>
+    <label class="f"><span>형식</span><select id="fmt"><option value="mp4">영상 (MP4)</option><option value="mp3">음악만 (MP3)</option><option value="wav">음악만 (WAV)</option></select></label>
+    <label class="f" id="resRow"><span>해상도</span><select id="res"></select></label>
     <label class="f"><span>저장 제목</span><input type="text" id="outName" maxlength="80" placeholder="파일 이름"></label>
     <div class="f"><span>저장 위치</span><div class="locrow"><span class="locv" id="locV">다운로드 폴더</span><button class="b" id="locBtn" type="button">위치 선택</button></div><div class="fpick" id="fpick" hidden><div class="fq" id="fq"></div><div class="fpath" id="fpath"></div><div class="flist" id="flist"></div><div class="frow"><button class="b" type="button" id="fCancel">닫기</button><button class="b pri" type="button" id="fOk">이 폴더에 저장</button></div></div></div>
     <div class="row"><button class="b pri" id="goExp">저장</button><button class="b" id="cancelExp" hidden>취소</button><button class="b" id="endExp" style="margin-left:auto">종료</button></div>
@@ -753,13 +754,14 @@ function drawMusic(cn,off=0,full=cn.width){const x=cn.getContext('2d'),w=cn.widt
 function tlUI(){if(window.envDraw&&!$('#envDlg').hidden)envDraw();const T=total();$('#ph2').style.transform=`translateX(${Math.min(t,T)*pxs}px)`;$('#tTime').textContent=hms(t)+'.'+Math.floor(t*10%10);
  if(playing){const X=t*pxs,L=scr.scrollLeft,Wv=scr.clientWidth;if(X>L+Wv-40||X<L)scr.scrollLeft=X-60}}
 window.renderTL=renderTL;
-const SNAPPX=12;function snapV(v){const VT=vTot();if(VT>0&&Math.abs(v-VT)*pxs<SNAPPX){showSnap(VT);return VT}return v}function showSnap(VT){let l=$('#snapl');if(!l){l=document.createElement('div');l.id='snapl';inner.appendChild(l)}l.style.left=(VT*pxs)+'px';l.style.display='block';clearTimeout(showSnap.t);showSnap.t=setTimeout(()=>{l.style.display='none'},500)}
+const SNAPPX=12;function snapV(v){const VT=vTot();if(VT>0&&Math.abs(v-VT)*pxs<SNAPPX){showSnap(VT);return VT}return v}function phSnap(v){const thr=SNAPPX/pxs;let best=v,bd=thr;for(const g of MS())for(const c of [g.a,g.a+g.len]){const d=Math.abs(v-c);if(d<bd){bd=d;best=c}}if(best!==v)showSnap(best);return best}
+function showSnap(VT){let l=$('#snapl');if(!l){l=document.createElement('div');l.id='snapl';inner.appendChild(l)}l.style.left=(VT*pxs)+'px';l.style.display='block';clearTimeout(showSnap.t);showSnap.t=setTimeout(()=>{l.style.display='none'},500)}
 window.ixT=e=>Math.max(0,ix(e)/pxs);window.tlUI=tlUI;
 /* pointer interactions */
 let dg=null;
 const ix=e=>e.clientX-inner.getBoundingClientRect().left;
 inner.addEventListener('pointerdown',e=>{if(e.button)return;$$('.mq').forEach(b=>b.remove());const tb=e.target.closest('.trb');if(tb){e.preventDefault();const d=tb.dataset;selC=d.trid?{k:'tr',id:+d.trid}:d.ovk?{k:'trov',id:d.ovk,ci:+d.ci}:d.tsi!=null?{k:'trtsub',id:0,ci:+d.tsi}:{k:'trsub',id:+d.sid,ci:+d.ci};$$('#tracks .clip.on,.trb.on').forEach(c=>c.classList.remove('on'));tb.classList.add('on');const q=trOf(selC);cutMsg(`'${trNm(q&&q.tr)}' 전환을 골랐어요. Delete를 누르면 지워져요.`);if(window.trUI)trUI();dg=null;return}const x=ix(e),cl=e.target.closest('.clip');
- if(e.target.closest('.ruler')||e.target.closest('#ph2')){dg={m:'seek'};inner.setPointerCapture(e.pointerId);seek(x/pxs);return}
+ if(e.target.closest('.ruler')||e.target.closest('#ph2')){dg={m:'seek'};inner.setPointerCapture(e.pointerId);seek(phSnap(x/pxs));return}
  if(!cl){const R=inner.getBoundingClientRect(),add=e.shiftKey||e.ctrlKey||e.metaKey;dg={m:'pend',x0:x,cx:e.clientX,cy:e.clientY,y0:e.clientY-R.top,add,base:add?selItems():[]};inner.setPointerCapture(e.pointerId);return}
  const k=cl.dataset.k,id=+cl.dataset.id,ci=cl.dataset.ci!=null?+cl.dataset.ci:null;
  if(selC&&selC.k==='multi'&&isSel(k,id,ci)&&['hook','foot','logo','music','video'].includes(k)&&(e.target.classList.contains('hl')||e.target.classList.contains('hr'))){const side=e.target.classList.contains('hl')?'l':'r',G=[];let dmin=-1e9,dmax=1e9;const lim=(a,b)=>{dmin=Math.max(dmin,a);dmax=Math.min(dmax,b)};
@@ -791,7 +793,7 @@ inner.addEventListener('pointermove',e=>{if(dg&&e.pointerType==='mouse'&&e.butto
   let ns=Math.max(0,dg.st0+dx/pxs);const thr=SNAPPX/pxs,others=P.scenes.filter(q=>q!==dg.s);let A=0;const ed=[t,0];for(const q of P.scenes){A+=q.gap||0;if(q!==dg.s){ed.push(A,A+q.dur)}A+=q.dur}
   let sn=null;for(const c of ed){if(Math.abs(ns-c)<thr){ns=c;sn=c;break}if(Math.abs(ns+dg.s.dur-c)<thr){ns=c-dg.s.dur;sn=c;break}}ns=Math.max(0,ns);if(sn!=null)showSnap(sn);
   dg.ns=ns;dg.el.style.transform=`translateX(${(ns-dg.st0)*pxs}px)`;vPrev={s:dg.s,ns};if(!dg.raf)dg.raf=requestAnimationFrame(()=>{if(dg&&dg.m==='vmv')dg.raf=0;cur=-1;seek(t)});return}
- if(!dg)return;const x=ix(e);if(dg.m==='seek'){seek(x/pxs);return}
+ if(!dg)return;const x=ix(e);if(dg.m==='seek'){seek(phSnap(x/pxs));return}
  if(dg.m==='pan'){scr.scrollLeft=dg.sl-(e.clientX-dg.cx);scr.scrollTop=dg.st-(e.clientY-dg.cy);return}
  if(dg.m==='pend'){if(Math.hypot(e.clientX-dg.cx,e.clientY-dg.cy)<5)return;if(e.pointerType==='touch'){dg.m='pan';dg.sl=scr.scrollLeft;dg.st=scr.scrollTop;return}dg.m='mq';const b=document.createElement('div');b.className='mq';inner.appendChild(b);dg.box=b}
  if(dg.m==='mq'){const R=inner.getBoundingClientRect(),y=e.clientY-R.top,l=Math.min(dg.x0,x),r=Math.max(dg.x0,x),tp=Math.min(dg.y0,y),bt=Math.max(dg.y0,y);Object.assign(dg.box.style,{left:l+'px',top:tp+'px',width:(r-l)+'px',height:(bt-tp)+'px'});
@@ -1281,12 +1283,12 @@ JSON 하나로만 답하세요: {"pairs":[{"top":"...","bottom":"..."}]}`;
  finally{btn.disabled=false;btn.textContent='✨ 영상에 맞는 상단·하단 제목 다시 만들기'}};
 /* ---------- export ---------- */
 const capP=window.claude&&window.claude.use?{dl:window.claude.use('downloads')}:{dl:Promise.resolve(null)};
-function lock(on){window.expBusy=on;$('#locBtn').disabled=on;$('#goExp').hidden=on;['#goExp','#bPlay','#res','#tExp','#expX','#outName'].forEach(s=>$(s).disabled=on);$('#cancelExp').hidden=!on;$('#edt').style.pointerEvents=on?'none':''}
+function lock(on){window.expBusy=on;$('#locBtn').disabled=on;$('#goExp').hidden=on;['#goExp','#bPlay','#res','#fmt','#tExp','#expX','#outName'].forEach(s=>$(s).disabled=on);$('#cancelExp').hidden=!on;$('#edt').style.pointerEvents=on?'none':''}
 function etaSet(f,fallback){const el=(performance.now()-(window.recT0||performance.now()))/1000;$('#pg').style.width=(f*100).toFixed(1)+'%';$('#etaP').textContent=Math.floor(f*100)+'%';
  let rem=f>.03?el*(1-f)/f:fallback;if(rem==null||!isFinite(rem)){$('#etaH').textContent=$('#etaM').textContent=$('#etaS').textContent='–';return}rem=Math.max(0,Math.ceil(rem));
  $('#etaH').textContent=Math.floor(rem/3600);$('#etaM').textContent=Math.floor(rem%3600/60);$('#etaS').textContent=rem%60}
 let saveH=null,saveDir=null;const locDefault='다운로드 폴더';try{saveDir=localStorage.getItem('shorts-dir')||null}catch(_){}
-const outFile=()=>(($('#outName').value||'').replace(/[\\/:*?"<>|]/g,'').replace(/\.(mp4|webm)$/i,'').trim()||outDef());
+const outFile=()=>(($('#outName').value||'').replace(/[\\/:*?"<>|]/g,'').replace(/\.(mp4|webm|mp3|wav)$/i,'').trim()||outDef());
 let DSK=null;const dskP=(async()=>{try{if(window.claude&&claude.use){DSK=await claude.use('desktop')}}catch(_){}return DSK})();
 const prettyDir=d=>d?d.replace(/^\/Users\/[^/]+/,'~').replace(/^~\/Desktop/,'바탕화면').replace(/^~\/Downloads/,'다운로드').replace(/^~\/Movies/,'동영상').replace(/^~\/Documents/,'문서'):locDefault;
 function locShow(){const sd=DSK&&DSK.fs?saveDir:null;$('#locV').textContent=saveH?saveH.name:prettyDir(sd);$('#locV').title=saveH?saveH.name:(sd||locDefault)}
@@ -1310,12 +1312,12 @@ async function dirWrite(dir,base,ext){const d=DSK;let path=(dir.endsWith('/')?di
  return path}
 async function finishSave(){const name=outFile()+'.'+outExt;
  if(saveDir&&DSK&&DSK.fs){try{const pth=await dirWrite(saveDir,outFile(),outExt);try{await DSK.shell.showItemInFolder(pth)}catch(_){}return prettyDir(pth)}catch(e){console.warn('dir write failed',e);$('#outMsg').textContent='고른 폴더에 저장하지 못해 다운로드 폴더에 저장할게요.'}}
- if(saveH){try{const w=await saveH.createWritable();await w.write(outBlob);await w.close();return saveH.name}catch(e){console.warn('picker write failed',e)}}
+ if(saveH&&outExt==='mp4'){try{const w=await saveH.createWritable();await w.write(outBlob);await w.close();return saveH.name}catch(e){console.warn('picker write failed',e)}}
  const dl=await capP.dl;if(!dl&&!window.claude){try{const u=URL.createObjectURL(outBlob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return name}catch(e){console.warn(e)}}if(!dl){$('#outMsg').textContent='이 화면에선 바로 저장할 수 없어요. 아래 영상을 우클릭(길게 눌러) 저장하세요.';return false}
  try{await dl.save({filename:name,data:outBlob});return name}
  catch(e){$('#outMsg').textContent=e&&e.code==='declined'?'저장을 취소했어요. [다시 저장]을 누르면 다시 저장해요.':e&&e.code==='rate_limited'?'잠시 뒤 [다시 저장]을 눌러 주세요.':'저장하지 못했어요. [다시 저장]을 누르거나 아래 영상을 우클릭해 저장해 보세요.';return false}}
 function expDone(blob,ext,w,h){outBlob=blob;outExt=ext;$('#eta').hidden=true;$('#outMsg').textContent=`완성! 저장하는 중…`;
- finishSave().then(ok=>{if(ok){$('#expDlg').hidden=true;$('#pg').style.width='0';$('#outMsg').textContent='';$('#outV').style.display='none';cutMsg(`영상을 저장했어요: ${ok} (${(outBlob.size/1048576).toFixed(1)}MB · ${w}×${h})`)}
+ finishSave().then(ok=>{if(ok){$('#expDlg').hidden=true;$('#pg').style.width='0';$('#outMsg').textContent='';$('#outV').style.display='none';cutMsg(w?`영상을 저장했어요: ${ok} (${(outBlob.size/1048576).toFixed(1)}MB · ${w}×${h})`:`음악을 저장했어요: ${ok} (${(outBlob.size/1048576).toFixed(1)}MB)`)}
   else{const v=$('#outV');v.src=URL.createObjectURL(outBlob);v.style.display='block';$('#saveBtn').hidden=false}})}
 /* ---- fast export: WebCodecs + own MP4 writer ---- */
 function mp4Mux(V,A,o){const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],str=t=>[...t].map(c=>c.charCodeAt(0));
@@ -1411,7 +1413,102 @@ async function fastExport(w,h){
  await ve.flush();await aDone;ve.close();ae.close();if(err)throw err;prog();
  if(!VT.desc)throw new Error('no avcC');
  return mp4Mux(VT,AT,{w,h,T})}
+const MP3T={"1":[[1,1,1,0],[1,3,2,3]],"2":[[1,2,1,3,1,1,3,2,0],[1,3,6,3,3,5,5,5,6]],"3":[[3,2,1,1,1,1,3,2,0],[2,2,6,3,2,5,5,5,6]],"5":[[1,2,6,5,3,1,4,4,7,5,7,1,6,1,1,0],[1,3,6,7,3,3,6,7,6,6,7,8,7,6,7,8]],"6":[[7,3,5,1,6,2,3,2,5,4,4,1,3,3,2,0],[3,3,5,7,3,2,4,5,4,4,5,6,6,5,6,7]],"7":[[1,2,10,19,16,10,3,3,7,10,5,3,11,4,13,17,8,4,12,11,18,15,11,2,7,6,9,14,3,1,6,4,5,3,2,0],[1,3,6,8,8,9,3,4,6,7,7,8,6,5,7,8,8,9,7,7,8,9,9,9,7,7,8,9,9,10,8,8,9,10,10,10]],"8":[[3,4,6,18,12,5,5,1,2,16,9,3,7,3,5,14,7,3,19,17,15,13,10,4,13,5,8,11,5,1,12,4,4,1,1,0],[2,3,6,8,8,9,3,2,4,8,8,8,6,4,6,8,8,9,8,8,8,9,9,10,8,7,8,9,10,10,9,8,9,9,11,11]],"9":[[7,5,9,14,15,7,6,4,5,5,6,7,7,6,8,8,8,5,15,6,9,10,5,1,11,7,9,6,4,1,14,4,6,2,6,0],[3,3,5,6,8,9,3,3,4,5,6,8,4,4,5,6,7,8,6,5,6,7,7,8,7,6,7,7,8,9,8,7,8,8,9,9]],"10":[[1,2,10,23,35,30,12,17,3,3,8,12,18,21,12,7,11,9,15,21,32,40,19,6,14,13,22,34,46,23,18,7,20,19,33,47,27,22,9,3,31,22,41,26,21,20,5,3,14,13,10,11,16,6,5,1,9,8,7,8,4,4,2,0],[1,3,6,8,9,9,9,10,3,4,6,7,8,9,8,8,6,6,7,8,9,10,9,9,7,7,8,9,10,10,9,10,8,8,9,10,10,10,10,10,9,9,10,10,11,11,10,11,8,8,9,10,10,10,11,11,9,8,9,10,10,11,11,11]],"11":[[3,4,10,24,34,33,21,15,5,3,4,10,32,17,11,10,11,7,13,18,30,31,20,5,25,11,19,59,27,18,12,5,35,33,31,58,30,16,7,5,28,26,32,19,17,15,8,14,14,12,9,13,14,9,4,1,11,4,6,6,6,3,2,0],[2,3,5,7,8,9,8,9,3,3,4,6,8,8,7,8,5,5,6,7,8,9,8,8,7,6,7,9,8,10,8,9,8,8,8,9,9,10,9,10,8,8,9,10,10,11,10,11,8,7,7,8,9,10,10,10,8,7,8,9,10,10,10,10]],"12":[[9,6,16,33,41,39,38,26,7,5,6,9,23,16,26,11,17,7,11,14,21,30,10,7,17,10,15,12,18,28,14,5,32,13,22,19,18,16,9,5,40,17,31,29,17,13,4,2,27,12,11,15,10,7,4,1,27,12,8,12,6,3,1,0],[4,3,5,7,8,9,9,9,3,3,4,5,7,7,8,8,5,4,5,6,7,8,7,8,6,5,6,6,7,8,8,8,7,6,7,7,8,8,8,9,8,7,8,8,8,9,8,9,8,7,7,8,8,9,9,10,9,8,8,9,9,9,9,10]],"13":[[1,5,14,21,34,51,46,71,42,52,68,52,67,44,43,19,3,4,12,19,31,26,44,33,31,24,32,24,31,35,22,14,15,13,23,36,59,49,77,65,29,40,30,40,27,33,42,16,22,20,37,61,56,79,73,64,43,76,56,37,26,31,25,14,35,16,60,57,97,75,114,91,54,73,55,41,48,53,23,24,58,27,50,96,76,70,93,84,77,58,79,29,74,49,41,17,47,45,78,74,115,94,90,79,69,83,71,50,59,38,36,15,72,34,56,95,92,85,91,90,86,73,77,65,51,44,43,42,43,20,30,44,55,78,72,87,78,61,46,54,37,30,20,16,53,25,41,37,44,59,54,81,66,76,57,54,37,18,39,11,35,33,31,57,42,82,72,80,47,58,55,21,22,26,38,22,53,25,23,38,70,60,51,36,55,26,34,23,27,14,9,7,34,32,28,39,49,75,30,52,48,40,52,28,18,17,9,5,45,21,34,64,56,50,49,45,31,19,12,15,10,7,6,3,48,23,20,39,36,35,53,21,16,23,13,10,6,1,4,2,16,15,17,27,25,20,29,11,17,12,16,8,1,1,0,1],[1,4,6,7,8,9,9,10,9,10,11,11,12,12,13,13,3,4,6,7,8,8,9,9,9,9,10,10,11,12,12,12,6,6,7,8,9,9,10,10,9,10,10,11,11,12,13,13,7,7,8,9,9,10,10,10,10,11,11,11,11,12,13,13,8,7,9,9,10,10,11,11,10,11,11,12,12,13,13,14,9,8,9,10,10,10,11,11,11,11,12,11,13,13,14,14,9,9,10,10,11,11,11,11,11,12,12,12,13,13,14,14,10,9,10,11,11,11,12,12,12,12,13,13,13,14,16,16,9,8,9,10,10,11,11,12,12,12,12,13,13,14,15,15,10,9,10,10,11,11,11,13,12,13,13,14,14,14,16,15,10,10,10,11,11,12,12,13,12,13,14,13,14,15,16,17,11,10,10,11,12,12,12,12,13,13,13,14,15,15,15,16,11,11,11,12,12,13,12,13,14,14,15,15,15,16,16,16,12,11,12,13,13,13,14,14,14,14,14,15,16,15,16,16,13,12,12,13,13,13,15,14,14,17,15,15,15,17,16,16,12,12,13,14,14,14,15,14,15,15,16,16,19,18,19,16]],"15":[[7,12,18,53,47,76,124,108,89,123,108,119,107,81,122,63,13,5,16,27,46,36,61,51,42,70,52,83,65,41,59,36,19,17,15,24,41,34,59,48,40,64,50,78,62,80,56,33,29,28,25,43,39,63,55,93,76,59,93,72,54,75,50,29,52,22,42,40,67,57,95,79,72,57,89,69,49,66,46,27,77,37,35,66,58,52,91,74,62,48,79,63,90,62,40,38,125,32,60,56,50,92,78,65,55,87,71,51,73,51,70,30,109,53,49,94,88,75,66,122,91,73,56,42,64,44,21,25,90,43,41,77,73,63,56,92,77,66,47,67,48,53,36,20,71,34,67,60,58,49,88,76,67,106,71,54,38,39,23,15,109,53,51,47,90,82,58,57,48,72,57,41,23,27,62,9,86,42,40,37,70,64,52,43,70,55,42,25,29,18,11,11,118,68,30,55,50,46,74,65,49,39,24,16,22,13,14,7,91,44,39,38,34,63,52,45,31,52,28,19,14,8,9,3,123,60,58,53,47,43,32,22,37,24,17,12,15,10,2,1,71,37,34,30,28,20,17,26,21,16,10,6,8,6,2,0],[3,4,5,7,7,8,9,9,9,10,10,11,11,11,12,13,4,3,5,6,7,7,8,8,8,9,9,10,10,10,11,11,5,5,5,6,7,7,8,8,8,9,9,10,10,11,11,11,6,6,6,7,7,8,8,9,9,9,10,10,10,11,11,11,7,6,7,7,8,8,9,9,9,9,10,10,10,11,11,11,8,7,7,8,8,8,9,9,9,9,10,10,11,11,11,12,9,7,8,8,8,9,9,9,9,10,10,10,11,11,12,12,9,8,8,9,9,9,9,10,10,10,10,10,11,11,11,12,9,8,8,9,9,9,9,10,10,10,10,11,11,12,12,12,9,8,9,9,9,9,10,10,10,11,11,11,11,12,12,12,10,9,9,9,10,10,10,10,10,11,11,11,11,12,13,12,10,9,9,9,10,10,10,10,11,11,11,11,12,12,12,13,11,10,9,10,10,10,11,11,11,11,11,11,12,12,13,13,11,10,10,10,10,11,11,11,11,12,12,12,12,12,13,13,12,11,11,11,11,11,11,11,12,12,12,12,13,13,12,13,12,11,11,11,11,11,11,12,12,12,12,12,13,13,13,13]],"16":[[1,5,14,44,74,63,110,93,172,149,138,242,225,195,376,17,3,4,12,20,35,62,53,47,83,75,68,119,201,107,207,9,15,13,23,38,67,58,103,90,161,72,127,117,110,209,206,16,45,21,39,69,64,114,99,87,158,140,252,212,199,387,365,26,75,36,68,65,115,101,179,164,155,264,246,226,395,382,362,9,66,30,59,56,102,185,173,265,142,253,232,400,388,378,445,16,111,54,52,100,184,178,160,133,257,244,228,217,385,366,715,10,98,48,91,88,165,157,148,261,248,407,397,372,380,889,884,8,85,84,81,159,156,143,260,249,427,401,392,383,727,713,708,7,154,76,73,141,131,256,245,426,406,394,384,735,359,710,352,11,139,129,67,125,247,233,229,219,393,743,737,720,885,882,439,4,243,120,118,115,227,223,396,746,742,736,721,712,706,223,436,6,202,224,222,218,216,389,386,381,364,888,443,707,440,437,1728,4,747,211,210,208,370,379,734,723,714,1735,883,877,876,3459,865,2,377,369,102,187,726,722,358,711,709,866,1734,871,3458,870,434,0,12,10,7,11,10,17,11,9,13,12,10,7,5,3,1,3],[1,4,6,8,9,9,10,10,11,11,11,12,12,12,13,9,3,4,6,7,8,9,9,9,10,10,10,11,12,11,12,8,6,6,7,8,9,9,10,10,11,10,11,11,11,12,12,9,8,7,8,9,9,10,10,10,11,11,12,12,12,13,13,10,9,8,9,9,10,10,11,11,11,12,12,12,13,13,13,9,9,8,9,9,10,11,11,12,11,12,12,13,13,13,14,10,10,9,9,10,11,11,11,11,12,12,12,12,13,13,14,10,10,9,10,10,11,11,11,12,12,13,13,13,13,15,15,10,10,10,10,11,11,11,12,12,13,13,13,13,14,14,14,10,11,10,10,11,11,12,12,13,13,13,13,14,13,14,13,11,11,11,10,11,12,12,12,12,13,14,14,14,15,15,14,10,12,11,11,11,12,12,13,14,14,14,14,14,14,13,14,11,12,12,12,12,12,13,13,13,13,15,14,14,14,14,16,11,14,12,12,12,13,13,14,14,14,16,15,15,15,17,15,11,13,13,11,12,14,14,13,14,14,15,16,15,17,15,14,11,9,8,8,9,9,10,10,10,11,11,11,11,11,11,11,8]],"24":[[15,13,46,80,146,262,248,434,426,669,653,649,621,517,1032,88,14,12,21,38,71,130,122,216,209,198,327,345,319,297,279,42,47,22,41,74,68,128,120,221,207,194,182,340,315,295,541,18,81,39,75,70,134,125,116,220,204,190,178,325,311,293,271,16,147,72,69,135,127,118,112,210,200,188,352,323,306,285,540,14,263,66,129,126,119,114,214,202,192,180,341,317,301,281,262,12,249,123,121,117,113,215,206,195,185,347,330,308,291,272,520,10,435,115,111,109,211,203,196,187,353,332,313,298,283,531,381,17,427,212,208,205,201,193,186,177,169,320,303,286,268,514,377,16,335,199,197,191,189,181,174,333,321,305,289,275,521,379,371,11,668,184,183,179,175,344,331,314,304,290,277,530,383,373,366,10,652,346,171,168,164,318,309,299,287,276,263,513,375,368,362,6,648,322,316,312,307,302,292,284,269,261,512,376,370,364,359,4,620,300,296,294,288,282,273,266,515,380,374,369,365,361,357,2,1033,280,278,274,267,264,259,382,378,372,367,363,360,358,356,0,43,20,19,17,15,13,11,9,7,6,4,7,5,3,1,3],[4,4,6,7,8,9,9,10,10,11,11,11,11,11,12,9,4,4,5,6,7,8,8,9,9,9,10,10,10,10,10,8,6,5,6,7,7,8,8,9,9,9,9,10,10,10,11,7,7,6,7,7,8,8,8,9,9,9,9,10,10,10,10,7,8,7,7,8,8,8,8,9,9,9,10,10,10,10,11,7,9,7,8,8,8,8,9,9,9,9,10,10,10,10,10,7,9,8,8,8,8,9,9,9,9,10,10,10,10,10,11,7,10,8,8,8,9,9,9,9,10,10,10,10,10,11,11,8,10,9,9,9,9,9,9,9,9,10,10,10,10,11,11,8,10,9,9,9,9,9,9,10,10,10,10,10,11,11,11,8,11,9,9,9,9,10,10,10,10,10,10,11,11,11,11,8,11,10,9,9,9,10,10,10,10,10,10,11,11,11,11,8,11,10,10,10,10,10,10,10,10,10,11,11,11,11,11,8,11,10,10,10,10,10,10,10,11,11,11,11,11,11,11,8,12,10,10,10,10,10,10,11,11,11,11,11,11,11,11,8,8,7,7,7,7,7,7,7,7,7,7,8,8,8,8,4]],"32":[[1,5,4,5,6,5,4,4,7,3,6,0,7,2,3,1],[1,4,4,5,4,6,5,6,4,5,5,6,5,6,6,6]],"33":[[15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0],[4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]]},MP3W=[0,-1,-1,-1,-1,-1,-1,-2,-2,-2,-2,-3,-3,-4,-4,-5,-5,-6,-7,-7,-8,-9,-10,-11,-13,-14,-16,-17,-19,-21,-24,-26,-29,-31,-35,-38,-41,-45,-49,-53,-58,-63,-68,-73,-79,-85,-91,-97,-104,-111,-117,-125,-132,-139,-147,-154,-161,-169,-176,-183,-190,-196,-202,-208,213,218,222,225,227,228,228,227,224,221,215,208,200,189,177,163,146,127,106,83,57,29,-2,-36,-72,-111,-153,-197,-244,-294,-347,-401,-459,-519,-581,-645,-711,-779,-848,-919,-991,-1064,-1137,-1210,-1283,-1356,-1428,-1498,-1567,-1634,-1698,-1759,-1817,-1870,-1919,-1962,-2001,-2032,-2057,-2075,-2085,-2087,-2080,-2063,2037,2000,1952,1893,1822,1739,1644,1535,1414,1280,1131,970,794,605,402,185,-45,-288,-545,-814,-1095,-1388,-1692,-2006,-2330,-2663,-3004,-3351,-3705,-4063,-4425,-4788,-5153,-5517,-5879,-6237,-6589,-6935,-7271,-7597,-7910,-8209,-8491,-8755,-8998,-9219,-9416,-9585,-9727,-9838,-9916,-9959,-9966,-9935,-9863,-9750,-9592,-9389,-9139,-8840,-8492,-8092,-7640,-7134,6574,5959,5288,4561,3776,2935,2037,1082,70,-998,-2122,-3300,-4533,-5818,-7154,-8540,-9975,-11455,-12980,-14548,-16155,-17799,-19478,-21189,-22929,-24694,-26482,-28289,-30112,-31947,-33791,-35640,-37489,-39336,-41176,-43006,-44821,-46617,-48390,-50137,-51853,-53534,-55178,-56778,-58333,-59838,-61289,-62684,-64019,-65290,-66494,-67629,-68692,-69679,-70590,-71420,-72169,-72835,-73415,-73908,-74313,-74630,-74856,-74992,75038];
+
+async function mp3Encode(chs,sr,kbps,prog,stop){
+ /* compact MPEG-1 Layer III CBR encoder (long blocks, no psychoacoustics) */
+ const nch=chs.length,BR=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320],bri=BR.indexOf(kbps),sri={44100:0,48000:1,32000:2}[sr];
+ const SFB={44100:[0,4,8,12,16,20,24,30,36,44,52,62,74,90,110,134,162,196,238,288,342,418,576],48000:[0,4,8,12,16,20,24,30,36,42,50,60,72,88,106,128,156,190,230,276,330,384,576],32000:[0,4,8,12,16,20,24,30,36,44,54,66,82,102,126,156,194,240,296,364,448,550,576]}[sr];
+ const D=new Float64Array(512);for(let i=0;i<257;i++){let v=MP3W[i];D[i]=v;if(i&63)v=-v;if(i)D[512-i]=v}
+ const C=D.map(v=>v/65536/32);
+ const M=[];for(let k=0;k<32;k++){M[k]=new Float64Array(64);for(let i=0;i<64;i++)M[k][i]=Math.cos((2*k+1)*(i-16)*Math.PI/64)}
+ const MW=new Float64Array(36);for(let i=0;i<36;i++)MW[i]=Math.sin(Math.PI/36*(i+.5));
+ const MC=[];for(let k=0;k<18;k++){MC[k]=new Float64Array(36);for(let i=0;i<36;i++)MC[k][i]=Math.cos(Math.PI/72*(2*i+19)*(2*k+1))/9}
+ const CI=[-.6,-.535,-.33,-.185,-.095,-.041,-.0142,-.0037],CS=CI.map(c=>1/Math.sqrt(1+c*c)),CA=CI.map(c=>c/Math.sqrt(1+c*c));
+ const T={};for(const k in MP3T)T[k]={c:MP3T[k][0],l:MP3T[k][1]};
+ const tabs=[[1,2,0],[2,3,0],[3,3,0],[5,4,0],[6,4,0],[7,6,0],[8,6,0],[9,6,0],[10,8,0],[11,8,0],[12,8,0],[13,16,0],[15,16,0]];
+ const LB=[1,2,3,4,6,8,10,13],LB2=[4,5,6,7,8,9,11,13];
+ const fbytes=Math.floor(144*kbps*1000/sr),side=nch===2?32:17;
+ const nfr=Math.max(1,Math.ceil((chs[0].length+576)/1152));
+ const out=new Uint8Array(nfr*(fbytes+1));let op=0;
+ const X=[...Array(nch)].map(()=>new Float64Array(512)),prev=[...Array(nch)].map(()=>[...Array(32)].map(()=>new Float64Array(18)));
+ let pos=0,rest=0;const lastG=[];
+ const lim=Math.round(17000/(sr/2)*576);
+ function sub(ch,smp){ // 18x32 subband samples for one granule
+  const x=X[ch],S=[...Array(32)].map(()=>new Float64Array(18)),Y=new Float64Array(64),src=chs[ch];
+  for(let n=0;n<18;n++){x.copyWithin(32,0,480);for(let i=31;i>=0;i--){const p=smp+n*32+(31-i);x[i]=p<src.length?src[p]:0}
+   for(let i=0;i<64;i++){let s=0;for(let j=0;j<8;j++)s+=x[i+64*j]*C[i+64*j];Y[i]=s}
+   for(let k=0;k<32;k++){let s=0;const m=M[k];for(let i=0;i<64;i++)s+=m[i]*Y[i];S[k][n]=s}}
+  return S}
+ function mdct(ch,S){const xr=new Float64Array(576),z=new Float64Array(36);
+  for(let k=0;k<32;k++){const pv=prev[ch][k],cur=S[k];if(k&1)for(let n=1;n<18;n+=2)cur[n]=-cur[n];
+   for(let i=0;i<18;i++){z[i]=pv[i]*MW[i];z[i+18]=cur[i]*MW[i+18]}
+   for(let j=0;j<18;j++){let s=0;const c=MC[j];for(let i=0;i<36;i++)s+=z[i]*c[i];xr[k*18+j]=s}
+   prev[ch][k]=cur}
+  for(let k=1;k<32;k++)for(let i=0;i<8;i++){const a=xr[k*18-1-i],b=xr[k*18+i];xr[k*18-1-i]=a*CS[i]+b*CA[i];xr[k*18+i]=b*CS[i]-a*CA[i]}
+  for(let i=lim;i<576;i++)xr[i]=0;return xr}
+ const pairBits=(tb,ix,a,b)=>{if(!tb)return 0;const t=T[tb.n],xl=tb.x,lb=tb.lb;let s=0;for(let i=a;i<b;i+=2){let x=ix[i],y=ix[i+1],q=0;if(lb){if(x>14){q+=lb;x=15}if(y>14){q+=lb;y=15}}s+=t.l[x*xl+y]+q+(ix[i]?1:0)+(ix[i+1]?1:0)}return s};
+ function best(ix,a,b){let m=0;for(let i=a;i<b;i++)if(ix[i]>m)m=ix[i];if(!m)return{sel:0,bits:0,tb:null};let bb=1e9,bt=null;
+  if(m<15){const gx=m<2?2:m<3?3:m<4?4:m<6?6:m<8?8:16;for(const[n,x]of tabs)if(x===gx){const tb={n,x,lb:0,sel:n},q=pairBits(tb,ix,a,b);if(q<bb){bb=q;bt=tb}}}
+  else for(const[base,L,nm]of[[16,LB,'16'],[24,LB2,'24']]){const j=L.findIndex(l=>15+(1<<l)-1>=m);if(j<0)continue;const tb={n:nm,x:16,lb:L[j],sel:base+j},q=pairBits(tb,ix,a,b);if(q<bb){bb=q;bt=tb}}
+  return{sel:bt?bt.sel:0,bits:bb,tb:bt}}
+ function layout(ix){let n=576;while(n>1&&!ix[n-1]&&!ix[n-2])n-=2;let c1=n;while(c1>3&&ix[c1-1]<=1&&ix[c1-2]<=1&&ix[c1-3]<=1&&ix[c1-4]<=1)c1-=4;
+  const bv=c1>>1,b2=c1;let anz=0;while(anz<22&&SFB[anz+1]<b2)anz++;
+  let r0=Math.min(15,Math.max(0,Math.round(anz*.36)-1)),r1=Math.min(7,Math.max(0,Math.round(anz*.33)));while(r0+r1+2>22)r1--;
+  const e1=Math.min(b2,SFB[r0+1]),e2=Math.min(b2,SFB[r0+r1+2]);
+  const R=[best(ix,0,e1),best(ix,e1,e2),best(ix,e2,b2)];
+  let cA=0,cB=0;for(let i=c1;i<n;i+=4){const k=ix[i]*8+ix[i+1]*4+ix[i+2]*2+ix[i+3],sg=(ix[i]?1:0)+(ix[i+1]?1:0)+(ix[i+2]?1:0)+(ix[i+3]?1:0);cA+=T['32'].l[k]+sg;cB+=T['33'].l[k]+sg}
+  return{n,c1,bv,r0,r1,e1,e2,R,c1t:cB<cA?1:0,bits:R[0].bits+R[1].bits+R[2].bits+Math.min(cA,cB)}}
+ function quant(x34,gg,ix){const st=Math.pow(2,-(gg-210)*.1875);let m=0;for(let i=0;i<576;i++){const v=x34[i]*st+.4054;if(v>8206)return 1e9;const q=v|0;ix[i]=q;if(q>m)m=q}return m}
+ function code(xr,budget,cch){const ix=new Int32Array(576);let mx=0;for(const v of xr)mx=Math.max(mx,Math.abs(v));
+  if(mx<1e-9)return{gg:0,ix,L:layout(ix),sg:new Uint8Array(576)};
+  let lo=0,hi=255,res=null;const x34=new Float64Array(576);let x3m=0;for(let i=0;i<576;i++){{const a=Math.abs(xr[i]);x34[i]=Math.sqrt(a*Math.sqrt(a))}if(x34[i]>x3m)x3m=x34[i]}lo=Math.max(0,Math.min(255,Math.floor(210-Math.log2(8206/x3m)/.1875)));
+  const fits=g=>{if(quant(x34,g,ix)>8206)return 0;return layout(ix).bits<=budget};
+  let s=Math.max(lo,Math.min(255,lastG[cch]??lo)),bad,ok;
+  if(fits(s)){ok=s;bad=lo-1;for(let d=1;ok>lo;d*=2){const p=Math.max(lo,ok-d);if(fits(p))ok=p;else{bad=p;break}}}
+  else{bad=s;ok=256;for(let d=1;bad<255;d*=2){const p=Math.min(255,bad+d);if(fits(p)){ok=p;break}bad=p}}
+  while(ok-bad>1){const m=(ok+bad)>>1;if(fits(m))ok=m;else bad=m}
+  const g=Math.min(255,ok);lastG[cch]=g;quant(x34,g,ix);res={gg:g,L:layout(ix),ix:ix.slice()};
+  res.sg=new Uint8Array(576);for(let i=0;i<576;i++)res.sg[i]=xr[i]<0?1:0;return res}
+ // bit writer
+ let buf,bp;const put=(v,n)=>{for(let i=n-1;i>=0;i--){if((v>>>i)&1)buf[bp>>3]|=128>>(bp&7);bp++}};
+ const mainBits=nch===2?(fbytes-4-side)*8:(fbytes-4-side)*8;
+ for(let f=0;f<nfr;f++){
+  rest+=144*kbps*1000%sr;let pad=0;if(rest>=sr){rest-=sr;pad=1}
+  const fb=fbytes+pad,budget=Math.floor(((fb-4-side)*8)/(2*nch));
+  const G=[[],[]];
+  for(let gr=0;gr<2;gr++)for(let ch=0;ch<nch;ch++){const S=sub(ch,pos+gr*576);const xr=mdct(ch,S);for(let i=0;i<576;i++){const v=xr[i];if(!(Math.abs(v)>1e-10))xr[i]=0};G[gr][ch]=code(xr,budget,ch)}
+  pos+=1152;
+  buf=out.subarray(op,op+fb);buf.fill(0);bp=0;
+  put(0x7ff,11);put(3,2);put(1,2);put(1,1);put(bri,4);put(sri,2);put(pad,1);put(0,1);put(nch===2?0:3,2);put(0,2);put(0,1);put(1,1);put(0,2);
+  put(0,9);put(0,nch===2?3:5);for(let ch=0;ch<nch;ch++)put(0,4);
+  for(let gr=0;gr<2;gr++)for(let ch=0;ch<nch;ch++){const g=G[gr][ch],L=g.L;
+   put(L.bits,12);put(L.bv,9);put(g.gg,8);put(0,4);put(0,1);for(const r of L.R)put(r.sel,5);put(L.r0,4);put(L.r1,3);put(0,1);put(0,1);put(L.c1t,1)}
+  for(let gr=0;gr<2;gr++)for(let ch=0;ch<nch;ch++){const g=G[gr][ch],L=g.L,ix=g.ix;
+   const bounds=[[0,L.e1],[L.e1,L.e2],[L.e2,L.c1]];
+   for(let r=0;r<3;r++){const tb=L.R[r].tb;if(!tb)continue;const t=T[tb.n];for(let i=bounds[r][0];i<bounds[r][1];i+=2){let x=ix[i],y=ix[i+1];const xs=Math.min(x,tb.lb?15:x),ys=Math.min(y,tb.lb?15:y),k=xs*tb.x+ys;put(t.c[k],t.l[k]);
+     if(tb.lb&&x>14)put(x-15,tb.lb);if(x)put(g.sg[i],1);if(tb.lb&&y>14)put(y-15,tb.lb);if(y)put(g.sg[i+1],1)}}
+   const t=T[L.c1t?'33':'32'];for(let i=L.c1;i<L.n;i+=4){const k=ix[i]*8+ix[i+1]*4+ix[i+2]*2+ix[i+3];put(t.c[k],t.l[k]);for(let j=0;j<4;j++)if(ix[i+j])put(g.sg[i+j],1)}}
+  op+=fb;if(!(f&31)){if(prog)prog(f/nfr);await new Promise(r=>setTimeout(r,0));if(stop&&stop())return null}}
+ return out.slice(0,op)}
+
+function wavEncode(chs,sr){const n=chs[0].length,nc=chs.length,b=new ArrayBuffer(44+n*nc*2),v=new DataView(b);let o=0;const S=x=>{for(const c of x)v.setUint8(o++,c.charCodeAt(0))},U32=x=>{v.setUint32(o,x,true);o+=4},U16=x=>{v.setUint16(o,x,true);o+=2};
+ S('RIFF');U32(36+n*nc*2);S('WAVE');S('fmt ');U32(16);U16(1);U16(nc);U32(sr);U32(sr*nc*2);U16(nc*2);U16(16);S('data');U32(n*nc*2);
+ for(let i=0;i<n;i++)for(let c=0;c<nc;c++){const x=Math.max(-1,Math.min(1,chs[c][i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}return new Blob([b],{type:'audio/wav'})}
+async function renderMusic(){const M=MS();if(!P.bgm||!M.length||!P.bgm.el)return null;const A=Math.min(...M.map(g=>g.a)),B=Math.max(...M.map(g=>g.a+g.len)),SR=48000;
+ const oc=new OfflineAudioContext(2,Math.max(1,Math.ceil((B-A)*SR)),SR);let ab=null;try{ab=await fetch(P.bgm.el.src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b))}catch(e){console.warn(e)}if(!ab)return null;
+ for(const b of M){const src=oc.createBufferSource();src.buffer=ab;const g=oc.createGain(),val=x=>(P.vol??1)*envAt(x),a=b.a;g.gain.setValueAtTime(val(a),a-A);for(let x=a+.05;x<a+b.len;x+=.05)g.gain.linearRampToValueAtTime(val(x),x-A);g.gain.linearRampToValueAtTime(val(a+b.len),a+b.len-A);src.connect(g).connect(oc.destination);src.start(a-A,b.in||0,b.len)}
+ const r=await oc.startRendering();return [r.getChannelData(0),r.getChannelData(1)]}
+async function musicExport(fmt){if(!MS().length){$('#outMsg').textContent='먼저 음악 트랙에 음악을 넣어 주세요.';return}
+ pause();cancelled=false;lock(true);$('#saveBtn').hidden=true;$('#outV').style.display='none';$('#outMsg').textContent='음악을 만드는 중…';$('#eta').hidden=false;window.recT0=performance.now();etaSet(0,null);
+ let blob=null;try{const ch=await renderMusic();if(ch&&!cancelled){if(fmt==='wav'){etaSet(1,0);blob=wavEncode(ch,48000)}else{const u=await mp3Encode(ch,48000,192,f=>etaSet(f,null),()=>cancelled);if(u)blob=new Blob([u],{type:'audio/mpeg'})}}}catch(e){console.warn('music export failed',e)}
+ lock(false);if(cancelled){$('#eta').hidden=true;$('#outMsg').textContent='저장을 취소했어요.';$('#pg').style.width='0';return}
+ if(!blob){$('#eta').hidden=true;$('#outMsg').textContent='음악을 만들지 못했어요. 다시 시도해 주세요.';return}
+ $('#outMsg').textContent='';expDone(blob,fmt,0,0)}
+function fmtUI(){const a=$('#fmt').value!=='mp4';$('#resRow').hidden=a;$('#expH').textContent=a?'편집한 음악만 내보내기':'영상 파일로 내보내기'}
+$('#fmt').onchange=()=>{fmtUI();try{localStorage.setItem('shorts-fmt',$('#fmt').value)}catch(_){}};try{const f=localStorage.getItem('shorts-fmt');if(f)$('#fmt').value=f}catch(_){}fmtUI();
 $('#goExp').onclick=async()=>{
+ if($('#fmt').value!=='mp4'){await musicExport($('#fmt').value);return}
  if(total()<=0){$('#outMsg').textContent='먼저 영상을 끌어다 놓거나 트랙에 클립을 넣어 주세요.';return}
  pause();let [w,h]=$('#res').value.split('x').map(Number);if(P.ar!=='16:9')[w,h]=[h,w];cv.width=w;cv.height=h;
  cancelled=false;lock(true);$('#saveBtn').hidden=true;$('#outV').style.display='none';$('#outMsg').textContent='';$('#eta').hidden=false;window.recT0=performance.now();etaSet(0,null);

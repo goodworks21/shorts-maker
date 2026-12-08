@@ -61,7 +61,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #cv.pan{cursor:grab;touch-action:none}#cv.pan:active{cursor:grabbing}
 .note{font-size:13px;color:var(--mut);text-align:center;margin:10px 0 0}
 </style>
-<header class="top"><span class="logo">쇼츠<i>.</i>메이커</span><button class="b modebtn" id="modeBtn" hidden type="button"></button><button class="b instbtn" id="instApp" hidden type="button"></button></header>
+<header class="top"><span class="logo">쇼츠<i>.</i>메이커</span><div class="modeseg" id="modeBtn" hidden role="group" aria-label="화면 모드"><button type="button" data-m="mob">📱 휴대폰</button><button type="button" data-m="pc">🖥 PC</button></div><button class="b instbtn" id="instApp" hidden type="button"></button></header>
 <main class="app">
 <style>
 .lcol{display:flex;flex-direction:column;gap:12px;min-height:0}.lcol .trwin{flex:1 1 auto;min-height:0}
@@ -314,7 +314,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
 .clip:active{cursor:grabbing}.clip.on{box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #000}.clip.on canvas{filter:invert(1)}.clip.on::after{content:'';position:absolute;inset:0;border:2px solid #fff;border-radius:6px;pointer-events:none;z-index:3}.c-hook.on,.c-foot.on,.c-sub.on,.c-cap.on,.c-logo.on{filter:invert(1)}
 .clip.vdrag{opacity:.8;z-index:8;box-shadow:0 6px 18px rgba(0,0,0,.55);cursor:grabbing}.vins{position:absolute;width:4px;background:#ffd23f;border-radius:2px;z-index:9;pointer-events:none;box-shadow:0 0 8px #ffd23f}.autoT{margin:0 0 8px}.autoT .b{width:100%;min-height:22px;height:22px;padding:0 8px;font-size:12px;line-height:16px;justify-content:center;font-weight:700}.autoTL{display:grid;gap:3px;margin-top:4px}.autoTL:empty{display:none}.autoTL .atc{border:1px solid var(--line);border-radius:8px;padding:2px 4px;background:var(--bg);display:grid;grid-template-columns:1fr auto;column-gap:4px;row-gap:0;align-items:center}.autoTL .atc:hover{border-color:#4a6fd0}.autoTL .atc.on{border-color:#1e90ff;box-shadow:0 0 0 1px #1e90ff}.autoTL textarea{all:unset;display:block;grid-column:1;width:100%;box-sizing:border-box;resize:none;overflow:hidden;font-size:12px;line-height:15px;height:15px;white-space:nowrap;text-overflow:ellipsis;padding:0 3px;border-radius:4px;cursor:text}.autoTL textarea:focus{background:rgba(255,255,255,.06);outline:1px solid #1e90ff}.autoTL .t1{color:#7ee08a;font-weight:700}.autoTL .t2{color:#9db4ff}.autoTL .use{grid-column:2;grid-row:1/span 2;border:0;background:none;color:var(--mut);font:inherit;font-size:11px;line-height:14px;cursor:pointer;padding:0 2px;white-space:nowrap}.autoTL .atc.on .use{color:#1e90ff}.autoTL .atc.on .use::before{content:'✓ '}
 .addv{display:none!important}
-button.b.modebtn{margin-left:auto;align-self:center;min-height:30px;padding:0 12px;font-size:13px}button.b.modebtn+button.b.instbtn{margin-left:8px}
+.modeseg{margin-left:auto;align-self:center;display:flex;padding:3px;border-radius:999px;background:#2a2d38;border:1px solid var(--line);gap:2px}.modeseg button{border:0;background:none;color:var(--mut);font:inherit;font-size:13px;font-weight:700;line-height:18px;padding:6px 12px;border-radius:999px;cursor:pointer}.modeseg button.on{background:#1e90ff;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}.modeseg+button.b.instbtn{margin-left:8px}
 html.touch #scr,html.touch #inner,html.touch #cv{touch-action:pinch-zoom}html.touch.tsel #cv{touch-action:none}
 html.touch .edt,html.touch #phone,html.touch #heads{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html.touch .clip .hl,html.touch .clip .hr{width:16px}html.touch .clip .hl::after,html.touch .clip .hr::after{left:6px}
@@ -1162,9 +1162,9 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
 /* ---------- touch & phone mode ---------- */
 const TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);
 function modeApply(){let pref=null;try{pref=localStorage.getItem('shorts-mode')}catch(_){}const auto=TOUCH&&Math.min(screen.width,screen.height)<=600;const mob=pref?pref==='mob':auto;const root=document.documentElement;
- root.classList.toggle('mob',mob);root.classList.toggle('touch',TOUCH||mob);const b=$('#modeBtn');b.hidden=!(TOUCH||pref);b.textContent=mob?'🖥 PC 화면':'📱 휴대폰 화면';
+ root.classList.toggle('mob',mob);root.classList.toggle('touch',TOUCH||mob);const b=$('#modeBtn');b.hidden=!(TOUCH||pref);$$('#modeBtn button').forEach(x=>{x.classList.toggle('on',(x.dataset.m==='mob')===mob);x.setAttribute('aria-pressed',(x.dataset.m==='mob')===mob)});
  setTimeout(()=>{try{renderHeads();renderTL();redraw();scheduleTL()}catch(_){}},0)}
-$('#modeBtn').onclick=()=>{const mob=document.documentElement.classList.contains('mob');try{localStorage.setItem('shorts-mode',mob?'pc':'mob')}catch(_){}modeApply();cutMsg(mob?'PC 화면으로 바꿨어요.':'휴대폰 화면으로 바꿨어요.')};
+$('#modeBtn').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const want=b.dataset.m;if((want==='mob')===document.documentElement.classList.contains('mob'))return;try{localStorage.setItem('shorts-mode',want)}catch(_){}modeApply();cutMsg(want==='mob'?'휴대폰 화면으로 바꿨어요.':'PC 화면으로 바꿨어요.')};
 modeApply();
 /* add media button */
 $('#tAddV').onclick=()=>$('#addVIn').click();

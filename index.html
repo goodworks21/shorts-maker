@@ -228,6 +228,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
     <hr style="border:0;border-top:1px solid var(--line);margin:6px 0 16px">
     <div class="navy red">
     <label class="f"><span class="sttl"><b style="color:#fff;font-size:16px;font-weight:700">자막 내용</b> <small id="subHint" hidden style="display:none">타임라인에서 자막 클립을 클릭하면 여기서 고칠 수 있어요</small></span><textarea id="subTx" rows="2" style="min-height:52px;font-size:13px;line-height:18px;padding:6px 8px;border-radius:8px"></textarea></label>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 4px"><button class="b" id="sttBtn" type="button" title="영상 속 말소리를 받아써서 시간에 맞는 자막을 만들어요">🎙 말소리로 자막 만들기</button><select id="sttM" title="받아쓰기 정확도" style="height:34px;border-radius:8px"><option value="onnx-community/whisper-base">빠르게 (모델 약 80MB)</option><option value="onnx-community/whisper-small">정확하게 (모델 약 250MB)</option></select><button class="b" id="sttStop" type="button" hidden>중지</button></div><p class="msg" id="sttMsg" style="margin:0 0 8px;min-height:0"></p>
     <div class="row" hidden style="display:none"><button class="b" id="subAdd">빨간 선 위치에 추가</button><span class="msg" id="subMsg"></span></div>
     <div class="g2">
     <label class="f" hidden style="display:none"><span>자막 크기 <small id="szv"></small></span><input type="range" data-k="st.size" min="48" max="140" step="2"></label>
@@ -625,6 +626,46 @@ function parseAny(txt,name,dur){txt=txt.replace(/\r/g,'').replace(/^﻿/,'');con
  if(!r.length)r=parseSubs(txt);if(!r.length&&/^\[\d+:\d+/m.test(txt))r=parseLRC(txt);if(!r.length)r=parseSBV(txt);if(!r.length&&ext==='txt')r=parseTXT(txt,dur);return r}
 async function readText(f){const buf=new Uint8Array(await f.arrayBuffer());if(buf[0]===0xFF&&buf[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);if(buf[0]===0xFE&&buf[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(_){try{return new TextDecoder('euc-kr').decode(buf)}catch(__){return new TextDecoder('utf-8').decode(buf)}}}
+/* ---- speech to subtitles (Whisper, runs in the browser) ---- */
+const STT_CORE=`async function run(d,post){try{
+ let T;try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}catch(e){T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm')}
+ T.env.allowLocalModels=false;const g=globalThis;g.__asr=g.__asr||{};
+ const mk=dev=>T.pipeline('automatic-speech-recognition',d.model,{device:dev,dtype:dev==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',progress_callback:p=>post({t:'dl',p})});
+ const opt={language:'korean',task:'transcribe',chunk_length_s:30,stride_length_s:5,return_timestamps:true};
+ let dev=d.gpu?'webgpu':'wasm',asr=g.__asr[d.model+dev],out=null;
+ for(let k=0;k<2&&!out;k++){try{if(!asr){asr=await mk(dev);g.__asr[d.model+dev]=asr}post({t:'run',dev});out=await asr(d.audio,opt)}catch(e){if(dev==='wasm')throw e;console.warn('webgpu failed, using wasm',e);dev='wasm';asr=g.__asr[d.model+dev]}}
+ post({t:'done',out:{text:out.text,chunks:(out.chunks||[]).map(c=>({timestamp:c.timestamp,text:c.text}))}})
+}catch(e){post({t:'err',m:String(e&&e.message||e)})}}`;
+let sttW=null,sttBusy=false;
+const sttMain=(d,on)=>(new Function(STT_CORE+';return run'))()(d,on);
+function sttPost(d,on){if(sttW===null){try{sttW=new Worker(URL.createObjectURL(new Blob([STT_CORE+';self.onmessage=e=>run(e.data,m=>self.postMessage(m));'],{type:'text/javascript'})),{type:'module'})}catch(e){sttW=false}}
+ if(sttW){let got=false;const w=sttW;w.onmessage=e=>{got=true;on(e.data)};w.onerror=e=>{console.warn('stt worker failed, running on page',e);try{w.terminate()}catch(_){}sttW=false;if(!got)sttMain(d,on);else on({t:'err',m:'받아쓰기 작업이 멈췄어요 (메모리 부족일 수 있어요). [빠르게]로 다시 해 보세요.'})};const c=d.audio.slice();w.postMessage({...d,audio:c},[c.buffer]);return}
+ sttMain(d,on)}
+async function sttRun(){if(sttBusy)return;if(window.claude){$('#sttMsg').innerHTML='Claude 안에서는 받아쓰기 모델을 내려받을 수 없게 막혀 있어요. <a href="https://goodworks21.github.io/shorts-maker/" target="_blank" rel="noopener" style="color:#9fb4ff">홈 화면 앱 버전</a>에서 같은 버튼을 눌러 주세요.';return}const vs=P.scenes.filter(s=>s.bg.type==='video'&&s.bg.el);if(!vs.length){cutMsg('말소리를 받아쓸 영상이 없어요. 영상을 먼저 넣어 주세요.');return}
+ const M=$('#sttMsg'),B=$('#sttBtn'),say=m=>{M.textContent=m},stop=$('#sttStop');sttBusy=true;B.disabled=true;stop.hidden=false;let dead=false;stop.onclick=()=>{dead=true;if(sttW){sttW.terminate();sttW=null}fin();say('받아쓰기를 멈췄어요.')};
+ const fin=()=>{sttBusy=false;B.disabled=false;stop.hidden=true;clearInterval(tk)};let tk=0;
+ try{say('영상에서 소리를 꺼내는 중…');pause();
+  const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
+  let S=0,any=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el&&!sc.rev&&sc.volOn!==false){const ab=await dec(el.src);if(ab){any=1;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);src.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}
+  if(!any){say('영상에서 소리를 찾지 못했어요.');fin();return}
+  const audio=(await oc.startRendering()).getChannelData(0),copy=new Float32Array(audio);if(dead)return;
+  const files={},t0=performance.now();let phase='dl';
+  tk=setInterval(()=>{if(phase==='run')say(`받아쓰는 중… ${Math.round((performance.now()-t0)/1000)}초 지남 (영상 ${fmt(TT)}) · 그동안 다른 작업을 해도 돼요`)},1000);
+  say('받아쓰기 준비 중… (처음 한 번은 모델을 내려받아요)');
+  sttPost({model:$('#sttM').value,audio,gpu:!!navigator.gpu},m=>{if(dead)return;
+   if(m.t==='dl'){const p=m.p;if(p&&p.file&&p.total){files[p.file]=[p.loaded||0,p.total];let a=0,b=0;for(const k in files){a+=files[k][0];b+=files[k][1]}if(phase==='dl')say(`받아쓰기 모델 받는 중… ${Math.floor(a/b*100)}% (${(b/1048576).toFixed(0)}MB, 처음 한 번만)`)}}
+   else if(m.t==='run'){phase='run';say(`받아쓰는 중…${m.dev==='webgpu'?' (그래픽 가속)':''}`)}
+   else if(m.t==='err'){fin();console.warn('stt',m.m);say(/fetch|network|Failed|load|404|403|CORS|import/i.test(m.m)?'받아쓰기 모델을 내려받지 못했어요. 인터넷 연결을 확인해 주세요. Claude 안에서 열었다면 홈 화면 앱 버전(goodworks21.github.io/shorts-maker)에서 해 보세요.':'받아쓰기 중 문제가 생겼어요: '+m.m.slice(0,120))}
+   else if(m.t==='done'){fin();sttApply(m.out,copy,SR,TT,((performance.now()-t0)/1000))}})
+ }catch(e){console.warn(e);say('받아쓰기를 하지 못했어요: '+String(e&&e.message||e).slice(0,120));fin()}}
+function sttApply(out,audio,SR,TT,secs){const ch=(out.chunks||[]).filter(c=>c&&c.text&&c.text.trim()),L=[];
+ const rms=(a,b)=>{const i0=Math.max(0,Math.floor(a*SR)),i1=Math.min(audio.length,Math.ceil(b*SR));if(i1<=i0)return 0;let q=0;for(let i=i0;i<i1;i++)q+=audio[i]*audio[i];return Math.sqrt(q/(i1-i0))};
+ ch.forEach((c,i)=>{let [a,b]=c.timestamp||[];if(a==null)return;if(b==null||b<=a)b=Math.min(TT,(ch[i+1]&&ch[i+1].timestamp&&ch[i+1].timestamp[0])||a+3);a=Math.max(0,Math.min(a,TT));b=Math.max(a+.3,Math.min(b,TT));const text=c.text.trim().replace(/\s+/g,' ');if(rms(a,b)<.004)return;L.push({a:+a.toFixed(3),b:+b.toFixed(3),text,tr:'cut'})});
+ for(let i=0;i<L.length-1;i++)if(L[i].b>L[i+1].a)L[i].b=Math.max(L[i].a+.1,L[i+1].a);
+ if(!L.length){$('#sttMsg').textContent='알아들을 수 있는 말소리를 찾지 못했어요.';return}
+ snap();let where;if((P.tsubs||[]).length){const T=newTrack('sub');T.clips=L.map(q=>({a:q.a,b:q.b,text:q.text}));where=`새 '${T.name}' 트랙`}else{P.tsubs=L;where='자막 트랙'}
+ renderHeads();renderTL();redraw();save();$('#sttMsg').textContent='';cutMsg(`말소리를 받아써서 ${where}에 자막 ${L.length}개를 만들었어요 (${Math.round(secs)}초 걸림). 틀린 글자는 자막 클립을 눌러 고치세요.`)}
+$('#sttBtn').onclick=sttRun;
 function importSubs(f){const s=subTarget();if(!s){cutMsg('자막을 붙일 영상이 없어요. 영상을 먼저 넣어 주세요.');return}
  readText(f).then(txt=>{const dur=(s.bg.el&&s.bg.el.duration)||s.dur*SP(s);const cues=parseAny(txt,f.name,dur);if(!cues.length){cutMsg('자막 파일을 읽지 못했어요. SRT·SMI·VTT·ASS·SBV·LRC·TXT 파일인지 확인해 주세요.');return}
   snap();s.bg.subs=cues;cutMsg(`${P.scenes.indexOf(s)+1}번 장면 영상에 자막 ${cues.length}개를 붙였어요.`);renderTL();redraw();save()}).catch(()=>cutMsg('자막 파일을 읽지 못했어요.'))}

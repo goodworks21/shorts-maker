@@ -374,6 +374,9 @@ html.mob .ib{width:40px;height:40px}
     <button class="ib" id="tRedo" title="다시 하기 (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
     <button class="ib" id="tDel" title="선택한 클립 삭제 (Delete)"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
     <span class="sep"></span>
+    <button class="ib" id="tSave" title="프로젝트 저장 (Ctrl+S) — 영상·음악까지 파일 하나로"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg></button>
+    <button class="ib" id="tOpen" title="프로젝트 열기 (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/><path d="M3 10h18"/></svg></button>
+    <span class="sep"></span>
     <button class="ib" id="tSplit" title="빨간 선에서 자르기 (S)"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg></button>
     <span class="sep"></span>
     <button class="ib" id="tCrop" title="영상 크롭"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 002 2h14"/><path d="M18 22V8a2 2 0 00-2-2H2"/></svg></button>
@@ -585,14 +588,15 @@ if($('#list')){$('#list').onclick=e=>{const li=e.target.closest('li');if(li)pick
 $('#list').onkeydown=e=>{const li=e.target.closest('li');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(li.dataset.id,true)}}}
 
 /* ---------- media ---------- */
-function loadMedia(f,s){const url=URL.createObjectURL(f),isV=f.type.startsWith('video');
+const VEXT=/\.(mov|mp4|m4v|mkv|avi|wmv|flv|f4v|webm|3gp|3g2|mts|m2ts|ts|mpg|mpeg|mpe|ogv|vob|hevc|h265|h264|asf|divx|qt)$/i;
+function loadMedia(f,s){const url=URL.createObjectURL(f),isV=f.type.startsWith('video')||(!f.type.startsWith('image')&&VEXT.test(f.name));
  if(!isV&&!f.type.startsWith('image'))return;
  const keep=s.bg;let el;
  if(isV){el=document.createElement('video');el.muted=true;el.playsInline=true;el.preload='auto';el.src=url;
-  makeStrip(s,url);makePeaks(s,f);
+  vProbe(el,()=>convScene(s,f));makeStrip(s,url);makePeaks(s,f);
   el.onloadedmetadata=()=>{if(s._new)s.dur=Math.max(.5,Math.round(el.duration*10)/10||5);el.currentTime=Math.min(.1,el.duration/2)};
   el.onseeked=()=>{if(!s.bg.thumb){const c=document.createElement('canvas');c.width=90;c.height=160;const x=c.getContext('2d'),sc=Math.max(90/el.videoWidth,160/el.videoHeight);x.drawImage(el,(90-el.videoWidth*sc)/2,(160-el.videoHeight*sc)/2,el.videoWidth*sc,el.videoHeight*sc);try{s.bg.thumb=c.toDataURL('image/jpeg',.6)}catch(e){}}delete s._new;renderList();if(s.id===sel)renderEd();redraw()}}
- else{el=new Image();el.onload=()=>{renderList();redraw()};el.src=url}
+ else{el=new Image();el.onload=()=>{renderList();redraw()};el.onerror=()=>cutMsg(/\.hei[cf]$/i.test(f.name)?`'${f.name}'은 아이폰 HEIC 사진이라 열 수 없어요. 아이폰 설정 → 카메라 → 포맷 → '높은 호환성'으로 찍거나, JPG로 바꿔서 넣어 주세요.`:`'${f.name}' 사진을 열지 못했어요.`);el.src=url}
  s.bg={type:isV?'video':'image',el,thumb:isV?'':url,name:f.name,c1:keep.c1,c2:keep.c2,strip:s._strip||[],peaks:s._peaks||null,pps:20};if(s._pmax)s.bg.pmax=s._pmax;delete s._strip;delete s._peaks;delete s._pmax;
  if(!isV)s.motion=s.motion==='none'?'zoom-in':s.motion;renderList();if(s.id===sel)renderEd();redraw()}
 function makeStrip(s,url){const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=url;const out=[];s._strip=out;
@@ -604,7 +608,7 @@ function makePeaks(s,f,into){if(f.size>900*1048576)return;f.arrayBuffer().then(b
   for(let i=0;i<n;i++){let m=0;const a=i*st,e=Math.min(ch.length,a+st);for(let j=a;j<e;j+=16){const q=Math.abs(ch[j]);if(q>m)m=q}pk[i]=m}
   let mx=0;for(const q of pk)if(q>mx)mx=q;if(mx>0)for(let i=0;i<n;i++)pk[i]/=mx;
   const b=into||(s.bg&&s.bg.strip?s.bg:null);if(b){b.peaks=pk;b.pps=pps;b.pmax=mx}else{s._peaks=pk;s._pmax=mx}scheduleTL()}).catch(()=>{})}
-function addFiles(fs){if(window.refit)setTimeout(()=>refit(),600);let first=null;const subs=[];let au=null;for(const f of fs){if(SUBX.test(f.name)){subs.push(f);continue}if(/^audio\//.test(f.type)||/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(f.name)){au=f;continue}if(!/^(image|video)\//.test(f.type))continue;const s=mk('',3,GR[P.scenes.length%GR.length]);s._new=true;P.scenes.push(s);loadMedia(f,s);first=first||s}
+function addFiles(fs){if(window.refit)setTimeout(()=>refit(),600);let first=null;const subs=[];let au=null;for(const f of fs){if(SUBX.test(f.name)){subs.push(f);continue}if(/^audio\//.test(f.type)||/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(f.name)){au=f;continue}if(/\.shorts$/i.test(f.name)){projAsk(f);return}if(!/^(image|video)\//.test(f.type)&&!VEXT.test(f.name))continue;const s=mk('',3,GR[P.scenes.length%GR.length]);s._new=true;P.scenes.push(s);loadMedia(f,s);first=first||s}
  if(first){pick(first.id,false);cutMsg('장면을 추가했어요.');save()}subs.forEach(importSubs);if(au)setBgm(au)}
 function parseSubs(txt){const out=[],ts=(h,m,se,ms)=>(+h||0)*3600+ +m*60+ +se+ +(ms+'00').slice(0,3)/1000;
  for(const blk of txt.replace(/\r/g,'').replace(/^\uFEFF/,'').split(/\n\s*\n/)){const m=blk.match(/(?:(\d+):)?(\d+):(\d+)[,.](\d+)\s*-->\s*(?:(\d+):)?(\d+):(\d+)[,.](\d+)/);if(!m)continue;
@@ -1149,10 +1153,10 @@ function xAddMusic(T,files,at){if(!T.clips.length)at=0;const ok=files.filter(f=>
  renderTL();redraw();cutMsg(`'${T.name}'에 음악을 넣었어요. 끌어서 옮기고, 가위로 자르고, 위쪽 모서리 손잡이로 페이드를 조절하세요.`)}
 function xPick(T,at){xTarget={T,at};xIn.accept=T.type==='video'?'video/*':T.type==='music'?'audio/*':'image/*';xIn.value='';xIn.click()}
 xIn.onchange=()=>{if(!xTarget)return;xAddFiles(xTarget.T,[...xIn.files],xTarget.at);xTarget=null};
-function xAddFiles(T,files,at){if(T.type==='music')return xAddMusic(T,files,at);if(!T.clips.length)at=0;const ok=files.filter(f=>T.type==='video'?/^video\//.test(f.type):/^image\//.test(f.type));if(!ok.length){cutMsg(T.type==='video'?'영상 파일만 넣을 수 있는 트랙이에요.':'이미지 파일만 넣을 수 있는 트랙이에요.');return}snap();let pos=Math.max(0,at||0);
+function xAddFiles(T,files,at){if(T.type==='music')return xAddMusic(T,files,at);if(!T.clips.length)at=0;const ok=files.filter(f=>T.type==='video'?(/^video\//.test(f.type)||VEXT.test(f.name)):/^image\//.test(f.type));if(!ok.length){cutMsg(T.type==='video'?'영상 파일만 넣을 수 있는 트랙이에요.':'이미지 파일만 넣을 수 있는 트랙이에요.');return}snap();let pos=Math.max(0,at||0);
  for(const f of ok){const url=URL.createObjectURL(f),isV=T.type==='video';const busy=T.clips.find(c=>pos>=c.a&&pos<c.b);if(busy)pos=Math.max(...T.clips.map(c=>c.b));
   const c={a:+pos.toFixed(3),b:+(pos+(isV?5:4)).toFixed(3),in:0,name:f.name,src:url,thumb:isV?'':url};
-  if(isV){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;c.el=v;v.onloadedmetadata=()=>{const nx=T.clips.filter(q=>q.a>c.a).sort((p,q)=>p.a-q.a)[0];c.b=+Math.min(c.a+v.duration,nx?nx.a:1e9).toFixed(3);v.currentTime=Math.min(.1,v.duration/2)};v.onseeked=()=>{if(!c.thumb){try{const k=document.createElement('canvas');k.height=60;k.width=Math.max(20,Math.round(60*v.videoWidth/v.videoHeight));k.getContext('2d').drawImage(v,0,0,k.width,60);c.thumb=k.toDataURL('image/jpeg',.6)}catch(_){}}v.onseeked=null;scheduleTL();redraw()}}
+  if(isV){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;c.el=v;vProbe(v,()=>convXt(T,c,f));v.onloadedmetadata=()=>{const nx=T.clips.filter(q=>q.a>c.a).sort((p,q)=>p.a-q.a)[0];c.b=+Math.min(c.a+v.duration,nx?nx.a:1e9).toFixed(3);v.currentTime=Math.min(.1,v.duration/2)};v.onseeked=()=>{if(!c.thumb){try{const k=document.createElement('canvas');k.height=60;k.width=Math.max(20,Math.round(60*v.videoWidth/v.videoHeight));k.getContext('2d').drawImage(v,0,0,k.width,60);c.thumb=k.toDataURL('image/jpeg',.6)}catch(_){}}v.onseeked=null;scheduleTL();redraw()}}
   else{const im=new Image();im.onload=()=>{scheduleTL();redraw()};im.src=url;c.el=im}
   T.clips.push(c);T.clips.sort((p,q)=>p.a-q.a);pos=c.b}
  renderTL();redraw();save();cutMsg(`'${T.name}' 트랙에 ${ok.length}개를 넣었어요. 끝을 끌어 길이를, 가운데를 끌어 위치를 바꿀 수 있어요.`)}
@@ -1619,6 +1623,91 @@ $('#goExp').onclick=async()=>{
 $('#cancelExp').onclick=()=>{cancelled=true;pause();if(rec&&rec.state!=='inactive')rec.stop()};
 async function saveOut(){if(!outBlob)return;$('#saveBtn').hidden=true;const ok=await finishSave();if(ok){$('#expDlg').hidden=true;$('#outV').style.display='none';$('#outMsg').textContent='';cutMsg('영상을 저장했어요: '+ok)}else $('#saveBtn').hidden=false}
 $('#saveBtn').onclick=saveOut;$('#outName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!rec){e.preventDefault();$('#goExp').click()}});
+
+/* ---------- video format conversion (ffmpeg.wasm, only when the browser can't play a file) ---------- */
+function vProbe(el,bad){let done=false;const fail=()=>{if(done)return;done=true;bad()},ok=()=>{done=true};
+ el.addEventListener('error',fail,{once:true});el.addEventListener('loadedmetadata',()=>{if(!el.videoWidth)fail()},{once:true});el.addEventListener('loadeddata',()=>{if(el.videoWidth)ok();else fail()},{once:true});
+ setTimeout(()=>{if(!done&&el.readyState<1)fail()},15000)}
+const FFB='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/';
+const FFW=`importScripts('${FFB}ffmpeg-core.js');let core=null;
+self.onmessage=async e=>{const d=e.data;try{
+ if(!core){core=await self.createFFmpegCore({mainScriptUrlOrBlob:'${FFB}ffmpeg-core.js#'+btoa(JSON.stringify({wasmURL:'${FFB}ffmpeg-core.wasm'}))});
+  core.setLogger(m=>self.postMessage({t:'log',m:m&&m.message||''}));core.setProgress(p=>self.postMessage({t:'prog',p:p.progress,time:p.time}))}
+ self.postMessage({t:'run'});const inN='in.'+d.ext;core.FS.writeFile(inN,new Uint8Array(d.buf));
+ core.exec(...d.args.map(a=>a==='$IN'?inN:a));const ret=core.ret;try{core.reset()}catch(_){}
+ let out=null;try{out=core.FS.readFile('out.mp4')}catch(_){}try{core.FS.unlink(inN)}catch(_){}try{core.FS.unlink('out.mp4')}catch(_){}
+ if(ret!==0||!out||!out.length)throw new Error('ffmpeg ret '+ret);self.postMessage({t:'done',buf:out.buffer},[out.buffer])
+}catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)})}}`;
+let ffW=null,ffQ=Promise.resolve();
+function ffConvert(f,onP){const job=()=>new Promise(async(ok,no)=>{
+  if(f.size>1.4*1073741824){no(new Error('too big'));return}
+  if(!ffW){try{ffW=new Worker(URL.createObjectURL(new Blob([FFW],{type:'text/javascript'})))}catch(e){no(e);return}}
+  let dur=0;const w=ffW;w.onerror=e=>{ffW=null;try{w.terminate()}catch(_){}no(new Error('worker failed'))};
+  w.onmessage=e=>{const m=e.data;if(m.t==='log'){const q=/Duration: (\d+):(\d+):([\d.]+)/.exec(m.m);if(q)dur=+q[1]*3600+ +q[2]*60+ +q[3]}
+   else if(m.t==='run')onP(-1);else if(m.t==='prog'){let pr=m.p;if(!(pr>0&&pr<=1)&&dur&&m.time>0){pr=m.time/1e6/dur;if(pr>1)pr=m.time/dur}if(pr>=0&&pr<=1)onP(pr)}
+   else if(m.t==='done')ok(new File([m.buf],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'}));else if(m.t==='err'){no(new Error(m.m))}};
+  onP(-2);let buf;try{buf=await f.arrayBuffer()}catch(e){no(e);return}
+  w.postMessage({buf,ext:(f.name.split('.').pop()||'mov').toLowerCase().replace(/[^a-z0-9]/g,'')||'mov',args:['-i','$IN','-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-vf',"scale='trunc(min(iw,1920*iw/max(iw,ih))/2)*2':-2",'-c:a','aac','-b:a','160k','-movflags','+faststart','out.mp4']},[buf])});
+ const p=ffQ.then(job,job);ffQ=p.catch(()=>{});return p}
+function convMsg(name,pr){cutMsg(pr===-2?`'${name}' — 브라우저가 바로 못 여는 형식(아이폰 HEVC 등)이라 변환을 준비해요…`:pr===-1?`'${name}' 변환 도구를 불러왔어요. 변환을 시작해요… (처음 한 번은 약 30MB를 내려받아요)`:`'${name}' 변환 중… ${Math.floor(pr*100)}% · 끝나면 자동으로 바뀌어요. 다른 작업을 해도 돼요.`)}
+function convFail(name,e){console.warn('convert failed',e);cutMsg(window.claude?`'${name}'은 이 브라우저가 바로 못 여는 형식이에요. Claude 안에서는 변환 도구를 쓸 수 없어요. 홈 화면 앱 버전(goodworks21.github.io/shorts-maker)에서 넣어 주세요.`:String(e&&e.message)==='too big'?`'${name}'은 너무 커서(1.4GB 이상) 변환할 수 없어요. 짧게 잘라서 넣어 주세요.`:`'${name}' 영상을 변환하지 못했어요. 인터넷 연결을 확인하고 다시 넣어 주세요.`)}
+function convScene(s,f){if(s._conv)return;s._conv=1;ffConvert(f,pr=>convMsg(f.name,pr)).then(nf=>{if(!P.scenes.includes(s))return;const keep=s.bg,subs=keep.subs;s._new=true;loadMedia(nf,s);if(subs)s.bg.subs=subs;for(const q of P.scenes)if(q!==s&&q.bg===keep)q.bg=s.bg;delete s._conv;renderTL();redraw();cutMsg(`'${f.name}' 변환을 마쳤어요. 이제 편집할 수 있어요.`)}).catch(e=>{delete s._conv;convFail(f.name,e)})}
+function convXt(T,c,f){if(c._conv)return;c._conv=1;ffConvert(f,pr=>convMsg(f.name,pr)).then(nf=>{const url=URL.createObjectURL(nf),old=c.src;for(const q of T.clips)if(q.src===old){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;q.el=v;q.src=url;q.name=nf.name;q.thumb='';v.onloadedmetadata=()=>{v.currentTime=Math.min(.1,v.duration/2)};v.onseeked=()=>{xThumb(q,v)}}delete c._conv;renderTL();redraw();cutMsg(`'${f.name}' 변환을 마쳤어요.`)}).catch(e=>{delete c._conv;convFail(f.name,e)})}
+function xThumb(c,v){if(!c.thumb){try{const k=document.createElement('canvas');k.height=60;k.width=Math.max(20,Math.round(60*v.videoWidth/v.videoHeight));k.getContext('2d').drawImage(v,0,0,k.width,60);c.thumb=k.toDataURL('image/jpeg',.6)}catch(_){}}v.onseeked=null;scheduleTL();redraw()}
+
+/* ---------- project save / open (.shorts = header + JSON + media) ---------- */
+const PDROP=new Set(['el','strip','peaks','_rf','_src','_strip','_peaks','_pmax','_sn','_tw','_rfKey','_rfOk','_conv','src','thumb','_new']);
+const plain=o=>JSON.parse(JSON.stringify(o,(k,v)=>{if(PDROP.has(k))return undefined;if(v&&typeof v==='object'&&(v instanceof Node||ArrayBuffer.isView(v)||v instanceof ArrayBuffer||(window.AudioBuffer&&v instanceof AudioBuffer)))return undefined;return v}));
+let projH=null,projName='';
+const projBase=()=>(projName||($('#outName').value||'').trim()||('쇼츠 프로젝트 '+new Date().toLocaleDateString('sv').replace(/-/g,''))).replace(/[\\/:*?"<>|]/g,'').replace(/\.shorts$/i,'');
+async function projBlob(){const media=[],blobs=[],idOf=new Map();
+ const addM=async(url,name)=>{if(!url)return null;if(idOf.has(url))return idOf.get(url);const b=await fetch(url).then(r=>r.blob());const id=media.length;media.push({id,name:name||('media'+id),type:b.type,size:b.size});blobs.push(b);idOf.set(url,id);return id};
+ const bgList=[...new Set(P.scenes.map(x=>x.bg))],bgs=[];
+ for(const b of bgList){const o=plain(b);if(b.el&&(b.type==='video'||b.type==='image'))o.mid=await addM(b.el.getAttribute('src')||b.el.src,b.name);bgs.push(o)}
+ const scenes=P.scenes.map(x=>{const {bg,...r}=x,o=plain(r);o.bgi=bgList.indexOf(bg);return o});
+ const xtr=[];for(const T of P.xtr||[]){const {clips,...r}=T,o=plain(r);o.clips=[];for(const c of clips){const q=plain(c);if(c.src)q.mid=await addM(c.src,c.name);o.clips.push(q)}xtr.push(o)}
+ let bgm=null;if(P.bgm&&P.bgm.el)bgm={name:P.bgm.name,pps:P.bgm.pps||20,segs:plain(P.bgm.segs||[]),mid:await addM(P.bgm.el.src,P.bgm.name)};
+ const {scenes:_1,xtr:_2,bgm:_3,...base}=P;
+ const J={app:'shorts-maker',v:1,saved:new Date().toISOString(),P:plain(base),bgs,scenes,xtr,bgm,media,uid,xUid,sel};
+ const js=new TextEncoder().encode(JSON.stringify(J)),hd=new Uint8Array(12);hd.set(new TextEncoder().encode('SHORTSPJ'));new DataView(hd.buffer).setUint32(8,js.length,true);
+ return new Blob([hd,js,...blobs],{type:'application/octet-stream'})}
+async function projSave(as){if(!P.scenes.length&&!(P.xtr||[]).some(T=>T.clips.length)&&!P.bgm&&!(P.tsubs||[]).length){cutMsg('아직 저장할 작업이 없어요.');return}
+ pause();cutMsg('프로젝트를 저장하는 중… (영상·음악을 함께 담아요)');let blob;try{blob=await projBlob()}catch(e){console.warn(e);cutMsg('프로젝트를 저장하지 못했어요: '+String(e&&e.message||e).slice(0,80));return}
+ const nm=projBase()+'.shorts',mb=(blob.size/1048576).toFixed(1);
+ if(window.showSaveFilePicker&&!window.claude){try{if(!projH||as)projH=await showSaveFilePicker({suggestedName:nm,id:'shorts-proj',types:[{description:'쇼츠 메이커 프로젝트',accept:{'application/octet-stream':['.shorts']}}]});const w=await projH.createWritable();await w.write(blob);await w.close();projName=projH.name.replace(/\.shorts$/i,'');cutMsg(`프로젝트를 저장했어요: ${projH.name} (${mb}MB). 다음부터 Ctrl+S나 💾를 누르면 이 파일에 바로 덮어써요.`);return}catch(e){if(e&&e.name==='AbortError'){cutMsg('저장을 취소했어요.');return}console.warn('picker save failed',e);projH=null}}
+ const dl=await capP.dl;if(dl){try{await dl.save({filename:nm,data:blob});cutMsg(`프로젝트를 저장했어요: ${nm} (${mb}MB, 다운로드 폴더)`);return}catch(e){cutMsg(e&&e.code==='declined'?'저장을 취소했어요.':'프로젝트를 저장하지 못했어요.');return}}
+ try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);cutMsg(`프로젝트를 저장했어요: ${nm} (${mb}MB, 다운로드 폴더)`)}catch(e){cutMsg('프로젝트를 저장하지 못했어요.')}}
+function projAsk(f){const has=P.scenes.length||(P.xtr||[]).some(T=>T.clips.length)||P.bgm||(P.tsubs||[]).length;if(!has){projOpen(f);return}
+ let d=$('#projDlg');if(d)d.remove();d=document.createElement('div');d.className='dlg';d.id='projDlg';d.innerHTML=`<div class="dbox" style="width:min(380px,100%)"><h2 style="margin:0 0 8px;font-size:18px">프로젝트 열기</h2><p style="margin:0 0 16px;color:var(--mut);font-size:14px;line-height:1.5">'${esc(f.name)}'을 열면 지금 편집 중인 작업이 바뀌어요. 지금 작업을 먼저 저장할까요?</p><div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="b" data-a="x">취소</button><button class="b" data-a="s">저장하고 열기</button><button class="b pri" data-a="o">그냥 열기</button></div></div>`;document.body.appendChild(d);
+ d.onclick=async e=>{const a=e.target.dataset&&e.target.dataset.a;if(e.target===d||a==='x'){d.remove();return}if(a==='s'){d.remove();await projSave();projOpen(f)}else if(a==='o'){d.remove();projOpen(f)}}}
+async function projOpen(f){pause();cutMsg(`'${f.name}' 프로젝트를 여는 중…`);let J,off;
+ try{const hd=new Uint8Array(await f.slice(0,12).arrayBuffer());if(new TextDecoder().decode(hd.slice(0,8))!=='SHORTSPJ')throw new Error('형식이 달라요');const n=new DataView(hd.buffer).getUint32(8,true);J=JSON.parse(new TextDecoder().decode(await f.slice(12,12+n).arrayBuffer()));off=12+n;if(J.app!=='shorts-maker')throw new Error('형식이 달라요')}
+ catch(e){cutMsg(`'${f.name}'은 쇼츠 메이커 프로젝트 파일이 아니거나 망가졌어요.`);return}
+ const files=[];for(const m of J.media||[]){files[m.id]=new File([f.slice(off,off+m.size,m.type)],m.name,{type:m.type});off+=m.size}
+ for(const x of P.scenes)if(x.bg&&x.bg.el&&x.bg.el.pause)x.bg.el.pause();for(const T of P.xtr||[])for(const c of T.clips)if(c.el&&c.el.pause)c.el.pause();if(P.bgm){P.bgm.el.pause();P.bgm=null}
+ for(const [k,v] of Object.entries(J.P||{})){if(P[k]&&typeof P[k]==='object'&&!Array.isArray(P[k])&&v&&typeof v==='object'&&!Array.isArray(v)){for(const q of Object.keys(P[k]))delete P[k][q];Object.assign(P[k],v)}else P[k]=v}
+ P.scenes=[];const bgObj=[];
+ for(const so of J.scenes||[]){const {bgi,...r}=so,o=(J.bgs||[])[bgi]||{type:'color',c1:'#2b59ff',c2:'#00c2ff'},s={...r};P.scenes.push(s);
+  if(bgObj[bgi]){s.bg=bgObj[bgi];continue}
+  if(o.mid!=null&&files[o.mid]){s.bg={c1:o.c1,c2:o.c2};const m0=s.motion;loadMedia(files[o.mid],s);s.motion=m0;for(const [k,v] of Object.entries(o))if(!['type','name','mid','pps','pmax'].includes(k))s.bg[k]=v}
+  else{const {mid,...rest}=o;s.bg={...rest,type:'color'}}bgObj[bgi]=s.bg}
+ P.xtr=[];for(const To of J.xtr||[]){const T={...To,clips:[]};P.xtr.push(T);
+  for(const co of To.clips||[]){const {mid,...c}=co;T.clips.push(c);const fl=mid!=null?files[mid]:null;if(!fl)continue;
+   const url=(files[mid]._url=files[mid]._url||URL.createObjectURL(fl));c.src=url;
+   if(T.type==='video'){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;c.el=v;c.thumb='';v.onloadedmetadata=()=>{v.currentTime=Math.min(.1,v.duration/2)};v.onseeked=()=>xThumb(c,v)}
+   else if(T.type==='music'){const a=new Audio(url);a.preload='auto';c.el=a;makePeaks(null,fl,c)}
+   else{const im=new Image();im.onload=()=>{scheduleTL();redraw()};im.src=url;c.el=im;c.thumb=url}}}
+ if(J.bgm&&J.bgm.mid!=null&&files[J.bgm.mid]){const fl=files[J.bgm.mid],el=new Audio(URL.createObjectURL(fl));el.loop=false;P.bgm={el,name:J.bgm.name,pps:J.bgm.pps||20,segs:J.bgm.segs||[]};makePeaks(null,fl,P.bgm)}
+ uid=Math.max(uid,J.uid||1,...P.scenes.map(x=>x.id+1));xUid=Math.max(xUid,J.xUid||1,...P.xtr.map(x=>x.id+1));
+ hist.length=0;fut.length=0;undoUI();selC=null;sel=P.scenes.some(x=>x.id===J.sel)?J.sel:(P.scenes[0]&&P.scenes[0].id);t=0;cur=-1;vPrev=null;projName=f.name.replace(/\.shorts$/i,'');projH=null;
+ $$('[data-k]').forEach(el=>{const v=getK(el.dataset.k);if(el.type==='checkbox')el.checked=!!v;else if(v!=null)el.value=v});try{lbl()}catch(_){}try{boxUI()}catch(_){}
+ setAR(P.ar||'9:16');renderHeads();renderTL();renderList();renderEd();redraw();save();
+ cutMsg(`'${f.name}' 프로젝트를 열었어요. 저장했던 그대로 이어서 편집하세요.`)}
+const projIn=document.createElement('input');projIn.type='file';projIn.accept='.shorts';projIn.hidden=true;document.body.appendChild(projIn);
+projIn.onchange=()=>{const f=projIn.files[0];projIn.value='';if(f)projAsk(f)};
+$('#tSave').onclick=e=>projSave(e.shiftKey);$('#tOpen').onclick=()=>projIn.click();
+window.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(k==='s'){e.preventDefault();projSave(e.shiftKey)}else if(k==='o'){e.preventDefault();projIn.click()}},true);
+window.__proj={blob:projBlob,open:projOpen};
 
 /* ---------- start ---------- */
 renderList();renderEd();seek(.9);

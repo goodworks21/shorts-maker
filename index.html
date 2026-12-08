@@ -228,7 +228,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
     <hr style="border:0;border-top:1px solid var(--line);margin:6px 0 16px">
     <div class="navy red">
     <label class="f"><span class="sttl"><b style="color:#fff;font-size:16px;font-weight:700">자막 내용</b> <small id="subHint" hidden style="display:none">타임라인에서 자막 클립을 클릭하면 여기서 고칠 수 있어요</small></span><textarea id="subTx" rows="2" style="min-height:52px;font-size:13px;line-height:18px;padding:6px 8px;border-radius:8px"></textarea></label>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 4px"><button class="b" id="sttBtn" type="button" title="영상 속 말소리를 받아써서 시간에 맞는 자막을 만들어요">🎙 말소리로 자막 만들기</button><select id="sttM" title="받아쓰기 정확도" style="height:34px;border-radius:8px"><option value="onnx-community/whisper-base">빠르게 (모델 약 80MB)</option><option value="onnx-community/whisper-small">정확하게 (모델 약 250MB)</option></select><button class="b" id="sttStop" type="button" hidden>중지</button></div><p class="msg" id="sttMsg" style="margin:0 0 8px;min-height:0"></p>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 4px"><button class="b" id="sttBtn" type="button" title="영상 속 말소리를 받아써서 시간에 맞는 자막을 만들어요">🎙 말소리로 자막 만들기</button><select id="sttM" title="받아쓰기 정확도" style="height:34px;border-radius:8px"><option value="onnx-community/whisper-base">빠르게 (모델 약 80MB)</option><option value="onnx-community/whisper-small">정확하게 (모델 약 250MB)</option></select><button class="b" id="sttStop" type="button" hidden>중지</button><button class="b" id="sttDirB" type="button" hidden title="받아쓰기 모델(80~250MB)을 저장할 폴더를 골라요">📁 모델 저장 폴더</button><button class="b" id="sttDirX" type="button" hidden title="브라우저 저장 공간을 다시 써요" style="padding:0 10px">✕</button></div><p class="msg" id="sttMsg" style="margin:0 0 8px;min-height:0"></p>
     <div class="row" hidden style="display:none"><button class="b" id="subAdd">빨간 선 위치에 추가</button><span class="msg" id="subMsg"></span></div>
     <div class="g2">
     <label class="f" hidden style="display:none"><span>자막 크기 <small id="szv"></small></span><input type="range" data-k="st.size" min="48" max="140" step="2"></label>
@@ -630,19 +630,32 @@ async function readText(f){const buf=new Uint8Array(await f.arrayBuffer());if(bu
 const STT_CORE=`async function run(d,post){try{
  let T;try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')}catch(e){T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm')}
  T.env.allowLocalModels=false;const g=globalThis;g.__asr=g.__asr||{};
+ if(d.dir){const nm=x=>x.replace(/[:*?"<>|]/g,'_'),path=k=>String(k).replace(/^https?:..[^/]+./,'').replace('/resolve/main/','/').split('/').filter(Boolean).map(nm),
+  walk=async(parts,make)=>{let h=d.dir;for(const q of parts.slice(0,-1))h=await h.getDirectoryHandle(q,{create:make});return h.getFileHandle(parts[parts.length-1],{create:make})};
+  T.env.useBrowserCache=false;T.env.useCustomCache=true;T.env.customCache={match:async k=>{try{const f=await (await walk(path(k),false)).getFile();if(!f.size)return undefined;return new Response(f,{headers:{'content-length':String(f.size)}})}catch(e){return undefined}},
+   put:async(k,r)=>{try{const fh=await walk(path(k),true),w=await fh.createWritable();await w.write(await r.arrayBuffer());await w.close()}catch(e){console.warn('model save failed',e)}}}}
+ else{T.env.useCustomCache=false;T.env.useBrowserCache=true}
  const mk=dev=>T.pipeline('automatic-speech-recognition',d.model,{device:dev,dtype:dev==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',progress_callback:p=>post({t:'dl',p})});
  const opt={language:'korean',task:'transcribe',chunk_length_s:30,stride_length_s:5,return_timestamps:true};
  let dev=d.gpu?'webgpu':'wasm',asr=g.__asr[d.model+dev],out=null;
  for(let k=0;k<2&&!out;k++){try{if(!asr){asr=await mk(dev);g.__asr[d.model+dev]=asr}post({t:'run',dev});out=await asr(d.audio,opt)}catch(e){if(dev==='wasm')throw e;console.warn('webgpu failed, using wasm',e);dev='wasm';asr=g.__asr[d.model+dev]}}
  post({t:'done',out:{text:out.text,chunks:(out.chunks||[]).map(c=>({timestamp:c.timestamp,text:c.text}))}})
 }catch(e){post({t:'err',m:String(e&&e.message||e)})}}`;
-let sttW=null,sttBusy=false;
+let sttW=null,sttBusy=false,sttDir=null;
+const sttDB=()=>new Promise((ok,no)=>{try{const q=indexedDB.open('shorts-stt',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}});
+const sttKV=async(k,v)=>{try{const db=await sttDB();return await new Promise((ok,no)=>{const tx=db.transaction('kv',v===undefined?'readonly':'readwrite'),st=tx.objectStore('kv'),q=v===undefined?st.get(k):v===null?st.delete(k):st.put(v,k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}catch(e){return null}};
+function sttDirUI(){const ok=!!window.showDirectoryPicker&&!window.claude;$('#sttDirB').hidden=!ok;$('#sttDirX').hidden=!ok||!sttDir;$('#sttDirB').textContent=sttDir?'📁 '+sttDir.name:'📁 모델 저장 폴더';$('#sttDirB').title=sttDir?`받아쓰기 모델을 '${sttDir.name}' 폴더에 저장해요. 눌러서 다른 폴더를 고를 수 있어요.`:'받아쓰기 모델(80~250MB)을 저장할 폴더를 골라요'}
+window.__setSttDir=async h=>{sttDir=h;await sttKV('dir',h);sttDirUI()};
+sttKV('dir').then(h=>{if(h){sttDir=h}sttDirUI()});
+$('#sttDirB').onclick=async()=>{try{const h=await showDirectoryPicker({id:'shorts-stt',mode:'readwrite',startIn:'documents'});sttDir=h;await sttKV('dir',h);sttDirUI();$('#sttMsg').textContent=`받아쓰기 모델을 '${h.name}' 폴더에 저장해요. 이미 브라우저에 받아 둔 모델이 있어도 이 폴더로 한 번 다시 받아요.`}catch(e){if(e&&e.name!=='AbortError')$('#sttMsg').textContent='폴더를 고르지 못했어요.'}};
+$('#sttDirX').onclick=async()=>{sttDir=null;await sttKV('dir',null);sttDirUI();$('#sttMsg').textContent='받아쓰기 모델을 다시 브라우저 저장 공간에 저장해요.'};
 const sttMain=(d,on)=>(new Function(STT_CORE+';return run'))()(d,on);
 function sttPost(d,on){if(sttW===null){try{sttW=new Worker(URL.createObjectURL(new Blob([STT_CORE+';self.onmessage=e=>run(e.data,m=>self.postMessage(m));'],{type:'text/javascript'})),{type:'module'})}catch(e){sttW=false}}
  if(sttW){let got=false;const w=sttW;w.onmessage=e=>{got=true;on(e.data)};w.onerror=e=>{console.warn('stt worker failed, running on page',e);try{w.terminate()}catch(_){}sttW=false;if(!got)sttMain(d,on);else on({t:'err',m:'받아쓰기 작업이 멈췄어요 (메모리 부족일 수 있어요). [빠르게]로 다시 해 보세요.'})};const c=d.audio.slice();w.postMessage({...d,audio:c},[c.buffer]);return}
  sttMain(d,on)}
 async function sttRun(){if(sttBusy)return;if(window.claude){$('#sttMsg').innerHTML='Claude 안에서는 받아쓰기 모델을 내려받을 수 없게 막혀 있어요. <a href="https://goodworks21.github.io/shorts-maker/" target="_blank" rel="noopener" style="color:#9fb4ff">홈 화면 앱 버전</a>에서 같은 버튼을 눌러 주세요.';return}const vs=P.scenes.filter(s=>s.bg.type==='video'&&s.bg.el);if(!vs.length){cutMsg('말소리를 받아쓸 영상이 없어요. 영상을 먼저 넣어 주세요.');return}
- const M=$('#sttMsg'),B=$('#sttBtn'),say=m=>{M.textContent=m},stop=$('#sttStop');sttBusy=true;B.disabled=true;stop.hidden=false;let dead=false;stop.onclick=()=>{dead=true;if(sttW){sttW.terminate();sttW=null}fin();say('받아쓰기를 멈췄어요.')};
+ const M=$('#sttMsg'),B=$('#sttBtn'),say=m=>{M.textContent=m},stop=$('#sttStop');
+ if(sttDir&&sttDir.queryPermission){let pm='denied';try{pm=await sttDir.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await sttDir.requestPermission({mode:'readwrite'})}catch(e){}if(pm!=='granted'){say(`'${sttDir.name}' 폴더를 쓸 수 있게 허락해 주세요. 허락하지 않으려면 폴더 옆 ✕를 눌러 브라우저 저장 공간을 쓰세요.`);return}}sttBusy=true;B.disabled=true;stop.hidden=false;let dead=false;stop.onclick=()=>{dead=true;if(sttW){sttW.terminate();sttW=null}fin();say('받아쓰기를 멈췄어요.')};
  const fin=()=>{sttBusy=false;B.disabled=false;stop.hidden=true;clearInterval(tk)};let tk=0;
  try{say('영상에서 소리를 꺼내는 중…');pause();
   const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
@@ -652,8 +665,8 @@ async function sttRun(){if(sttBusy)return;if(window.claude){$('#sttMsg').innerHT
   const files={},t0=performance.now();let phase='dl';
   tk=setInterval(()=>{if(phase==='run')say(`받아쓰는 중… ${Math.round((performance.now()-t0)/1000)}초 지남 (영상 ${fmt(TT)}) · 그동안 다른 작업을 해도 돼요`)},1000);
   say('받아쓰기 준비 중… (처음 한 번은 모델을 내려받아요)');
-  sttPost({model:$('#sttM').value,audio,gpu:!!navigator.gpu},m=>{if(dead)return;
-   if(m.t==='dl'){const p=m.p;if(p&&p.file&&p.total){files[p.file]=[p.loaded||0,p.total];let a=0,b=0;for(const k in files){a+=files[k][0];b+=files[k][1]}if(phase==='dl')say(`받아쓰기 모델 받는 중… ${Math.floor(a/b*100)}% (${(b/1048576).toFixed(0)}MB, 처음 한 번만)`)}}
+  sttPost({model:$('#sttM').value,audio,gpu:!!navigator.gpu,dir:sttDir||null},m=>{if(dead)return;
+   if(m.t==='dl'){const p=m.p;if(p&&p.file&&p.total){files[p.file]=[p.loaded||0,p.total];let a=0,b=0;for(const k in files){a+=files[k][0];b+=files[k][1]}if(phase==='dl')say(`받아쓰기 모델 받는 중… ${Math.floor(a/b*100)}% (${(b/1048576).toFixed(0)}MB, 처음 한 번만${sttDir?' · '+sttDir.name+' 폴더에 저장':''})`)}}
    else if(m.t==='run'){phase='run';say(`받아쓰는 중…${m.dev==='webgpu'?' (그래픽 가속)':''}`)}
    else if(m.t==='err'){fin();console.warn('stt',m.m);say(/fetch|network|Failed|load|404|403|CORS|import/i.test(m.m)?'받아쓰기 모델을 내려받지 못했어요. 인터넷 연결을 확인해 주세요. Claude 안에서 열었다면 홈 화면 앱 버전(goodworks21.github.io/shorts-maker)에서 해 보세요.':'받아쓰기 중 문제가 생겼어요: '+m.m.slice(0,120))}
    else if(m.t==='done'){fin();sttApply(m.out,copy,SR,TT,((performance.now()-t0)/1000))}})

@@ -61,7 +61,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #cv.pan{cursor:grab;touch-action:none}#cv.pan:active{cursor:grabbing}
 .note{font-size:13px;color:var(--mut);text-align:center;margin:10px 0 0}
 </style>
-<header class="top"><span class="logo">쇼츠<i>.</i>메이커</span><div class="modeseg" id="modeBtn" hidden role="group" aria-label="화면 모드"><button type="button" data-m="mob">📱 휴대폰</button><button type="button" data-m="pc">🖥 PC</button></div><button class="b instbtn" id="instApp" hidden type="button"></button></header>
+<header class="top"><span class="logo">쇼츠<i>.</i>메이커</span><div class="fmenu" id="fMenu"><button type="button" class="fmb" id="fMenuB" aria-haspopup="true" aria-expanded="false">파일 ▾</button><div class="fmd" id="fMenuD" hidden role="menu"><button type="button" role="menuitem" data-fm="save"><span>저장</span><kbd class="fk" data-k1="S"></kbd></button><button type="button" role="menuitem" data-fm="saveas"><span>다른 이름으로 저장…</span><kbd class="fk" data-k1="⇧S"></kbd></button><hr><button type="button" role="menuitem" data-fm="open"><span>가져오기…</span><kbd class="fk" data-k1="O"></kbd></button></div></div><div class="modeseg" id="modeBtn" hidden role="group" aria-label="화면 모드"><button type="button" data-m="mob">📱 휴대폰</button><button type="button" data-m="pc">🖥 PC</button></div><button class="b instbtn" id="instApp" hidden type="button"></button></header>
+<style>.fmenu{position:relative;margin-left:10px}.fmb{background:none;border:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:4px 10px;cursor:pointer;min-height:28px}.fmb:hover,.fmb[aria-expanded=true]{background:rgba(255,255,255,.08)}
+.fmd{position:absolute;left:0;top:calc(100% + 6px);z-index:60;min-width:230px;width:max-content;white-space:nowrap;background:#1d1d25;border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5)}.fmd button{display:flex;justify-content:space-between;align-items:center;gap:20px;width:100%;background:none;border:0;color:var(--ink);font:inherit;font-size:14px;padding:8px 10px;border-radius:6px;cursor:pointer;text-align:left}.fmd button:hover{background:#2b59ff}.fmd hr{border:0;border-top:1px solid var(--line);margin:4px 2px}.fk{font:inherit;font-size:12px;color:var(--mut)}.fmd button:hover .fk{color:#fff}</style>
 <main class="app">
 <style>
 .lcol{display:flex;flex-direction:column;gap:12px;min-height:0}.lcol .trwin{flex:1 1 auto;min-height:0}
@@ -1731,9 +1733,16 @@ async function projOpen(f){pause();cutMsg(`'${f.name}' 프로젝트를 여는 �
  $$('[data-k]').forEach(el=>{const v=getK(el.dataset.k);if(el.type==='checkbox')el.checked=!!v;else if(v!=null)el.value=v});try{lbl()}catch(_){}try{boxUI()}catch(_){}
  setAR(P.ar||'9:16');renderHeads();renderTL();renderList();renderEd();redraw();save();
  cutMsg(`'${f.name}' 프로젝트를 열었어요. 저장했던 그대로 이어서 편집하세요.`)}
-const projIn=document.createElement('input');projIn.type='file';projIn.accept='.shorts';projIn.hidden=true;document.body.appendChild(projIn);
-projIn.onchange=()=>{const f=projIn.files[0];projIn.value='';if(f)projAsk(f)};
+const projIn=document.createElement('input');projIn.type='file';projIn.multiple=true;projIn.accept='.shorts,video/*,image/*,audio/*,.mov,.mkv,.avi,.mts';projIn.hidden=true;document.body.appendChild(projIn);
+projIn.onchange=()=>{const fs=[...projIn.files];projIn.value='';if(!fs.length)return;const pj=fs.find(f=>/\.shorts$/i.test(f.name));if(pj){projAsk(pj);return}const au=fs.filter(f=>/^audio\//.test(f.type)),md=fs.filter(f=>!/^audio\//.test(f.type));if(md.length)addFiles(md);if(au.length)setBgm(au[0])};
 $('#tSave').onclick=e=>projSave(e.shiftKey);$('#tOpen').onclick=()=>projIn.click();
+{const isMac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),B=$('#fMenuB'),D=$('#fMenuD');
+ for(const k of document.querySelectorAll('.fk'))k.textContent=(isMac?'⌘':'Ctrl+')+(isMac?k.dataset.k1:k.dataset.k1.replace('⇧','Shift+'));
+ const close=()=>{D.hidden=true;B.setAttribute('aria-expanded','false')};
+ B.onclick=e=>{e.stopPropagation();const o=D.hidden;D.hidden=!o;B.setAttribute('aria-expanded',String(o))};
+ document.addEventListener('pointerdown',e=>{if(!D.hidden&&!e.target.closest('#fMenu'))close()},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!D.hidden)close()});
+ D.onclick=e=>{const b=e.target.closest('[data-fm]');if(!b)return;close();const a=b.dataset.fm;if(a==='save')projSave(false);else if(a==='saveas')projSave(true);else if(a==='open')projIn.click()}}
 window.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(k==='s'){e.preventDefault();projSave(e.shiftKey)}else if(k==='o'){e.preventDefault();projIn.click()}},true);
 window.__proj={blob:projBlob,open:projOpen};
 

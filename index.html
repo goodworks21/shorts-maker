@@ -610,7 +610,20 @@ function makeStrip(s,url){const v=document.createElement('video');v.muted=true;v
   const c=document.createElement('canvas');c.width=Wt;c.height=H;const x=c.getContext('2d');let k=0;const tgt=()=>s.bg&&s.bg.strip?s.bg:null;
   const next=()=>{if(k>=n){v.removeAttribute('src');v.load();return}v.currentTime=Math.min(D-.05,(k+.5)*D/n)};
   v.onseeked=()=>{x.drawImage(v,0,0,Wt,H);const im=new Image();im.onload=()=>scheduleTL();im.src=c.toDataURL('image/jpeg',.6);const b=tgt();const arr=b?b.strip:out;arr.push(im);if(b){b.stripN=n;b.tileW=Wt}else{s._sn=n;s._tw=Wt}k++;next()};next()}}
-function makePeaks(s,f,into){if(f.size>1400*1048576)return;const oc0=()=>new OfflineAudioContext(1,1,f.size>150*1048576?4000:16000);(f.size>900*1048576?Promise.reject(new Error('big')):f.arrayBuffer().then(buf=>oc0().decodeAudioData(buf))).catch(e=>{const isV=/^video\//.test(f.type)||(window.VEXT&&VEXT.test(f.name));if(!isV||window.claude||typeof ffConvert!=='function')throw e;return ffConvert(f,()=>{},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','8000','-f','wav','out.wav']}).then(w=>oc0().decodeAudioData(w))}).then(ab=>{const pps=20,ch=ab.getChannelData(0),sr=ab.sampleRate,n=Math.ceil(ab.duration*pps),pk=new Float32Array(n),st=Math.floor(sr/pps);
+/* read a file's sound by playing it silently at 4x through Web Audio — works for anything the browser can play */
+let elQ=Promise.resolve();
+function elAudioBuffer(src,onP){const job=async()=>{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{await ac.resume()}catch(_){}
+ const a=new Audio();a.preload='auto';a.preservesPitch=false;a.mozPreservesPitch=false;a.webkitPreservesPitch=false;a.src=src;
+ try{await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('load'));setTimeout(()=>no(new Error('timeout')),20000)});
+  const rate=4,dur=a.duration;if(!(dur>0))throw new Error('no duration');const node=ac.createMediaElementSource(a),sp=ac.createScriptProcessor(4096,1,1),g=ac.createGain();g.gain.value=0;
+  const chunks=[];let on=false;sp.onaudioprocess=e=>{if(on)chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};node.connect(sp);sp.connect(g);g.connect(ac.destination);
+  a.playbackRate=rate;a.currentTime=0;a.addEventListener('playing',()=>{on=true},{once:true});await a.play();
+  await new Promise(ok=>{const iv=setInterval(()=>{if(onP)onP(Math.min(1,a.currentTime/dur));if(a.ended||a.currentTime>=dur-.02){clearInterval(iv);setTimeout(ok,250)}},250);a.onended=()=>{}});
+  on=false;a.pause();let n=0;for(const c of chunks)n+=c.length;const R=ac.sampleRate/rate,want=Math.min(n,Math.ceil(dur*R));if(want<R*0.2)throw new Error('silent');
+  const ab=new AudioBuffer({length:want,numberOfChannels:1,sampleRate:Math.max(3000,Math.round(R))}),d=new Float32Array(want);let o=0;for(const c of chunks){if(o>=want)break;d.set(c.subarray(0,Math.min(c.length,want-o)),o);o+=c.length}ab.copyToChannel(d,0);return ab}
+ finally{try{a.pause();a.removeAttribute('src');a.load()}catch(_){}try{await ac.close()}catch(_){}}};
+ const p=elQ.then(job,job);elQ=p.catch(()=>{});return p}
+function makePeaks(s,f,into){if(f.size>4000*1048576)return;const oc0=()=>new OfflineAudioContext(1,1,f.size>150*1048576?4000:16000);(f.size>150*1048576?Promise.reject(new Error('big')):f.arrayBuffer().then(buf=>oc0().decodeAudioData(buf))).catch(e=>{const u=URL.createObjectURL(f);return elAudioBuffer(u).finally(()=>setTimeout(()=>URL.revokeObjectURL(u),1000))}).catch(e=>{const isV=/^video\//.test(f.type)||(window.VEXT&&VEXT.test(f.name));if(!isV||window.claude||typeof ffConvert!=='function')throw e;return ffConvert(f,()=>{},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','8000','-f','wav','out.wav']}).then(w=>oc0().decodeAudioData(w))}).then(ab=>{const pps=20,ch=ab.getChannelData(0),sr=ab.sampleRate,n=Math.ceil(ab.duration*pps),pk=new Float32Array(n),st=Math.floor(sr/pps);
   for(let i=0;i<n;i++){let m=0;const a=i*st,e=Math.min(ch.length,a+st);for(let j=a;j<e;j+=16){const q=Math.abs(ch[j]);if(q>m)m=q}pk[i]=m}
   let mx=0;for(const q of pk)if(q>mx)mx=q;if(mx>0)for(let i=0;i<n;i++)pk[i]/=mx;
   const b=into||(s.bg&&s.bg.strip?s.bg:null);if(b){b.peaks=pk;b.pps=pps;b.pmax=mx}else{s._peaks=pk;s._pmax=mx}scheduleTL()}).catch(()=>{})}
@@ -675,7 +688,8 @@ async function sttRun(){if(sttBusy)return;if(window.claude){$('#sttMsg').innerHT
  const fin=()=>{sttBusy=false;B.disabled=false;stop.hidden=true;clearInterval(tk)};let tk=0;
  try{say('영상에서 소리를 꺼내는 중…');pause();
   const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,(async()=>{let blob=null;try{blob=await fetch(src).then(r=>r.blob())}catch(_){return null}
-    try{return await oc.decodeAudioData(await blob.arrayBuffer())}catch(e){console.warn('decodeAudioData failed, trying ffmpeg',e)}
+    if(blob.size<150*1048576){try{return await oc.decodeAudioData(await blob.arrayBuffer())}catch(e){console.warn('decodeAudioData failed, trying playback capture',e)}}
+    try{say('영상 소리를 꺼내는 중… (영상을 소리 없이 빠르게 재생해서 읽어요)');return await elAudioBuffer(src,pr=>say(`영상 소리를 꺼내는 중… ${Math.floor(pr*100)}%`))}catch(e){console.warn('capture failed',e)}
     if(window.claude)return null;say('이 영상의 소리는 바로 못 읽어서 변환 도구로 꺼내는 중… (처음 한 번은 약 30MB를 받아요)');
     try{const wav=await ffConvert(new File([blob],'v.'+((blob.type.split('/')[1]||'mp4').replace(/[^a-z0-9]/g,'')||'mp4')),pr=>{if(pr>=0)say(`영상 소리를 꺼내는 중… ${Math.floor(pr*100)}%`)},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','16000','-f','wav','out.wav']});return await oc.decodeAudioData(wav)}catch(e){console.warn('ffmpeg audio failed',e);return null}})());return cache.get(src)};
   let S=0,any=0,seen=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el){seen=1;const ab=await dec(el.getAttribute('src')||el.src);if(ab){any=1;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);src.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}

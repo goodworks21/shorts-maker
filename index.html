@@ -594,8 +594,8 @@ if($('#list')){$('#list').onclick=e=>{const li=e.target.closest('li');if(li)pick
 $('#list').onkeydown=e=>{const li=e.target.closest('li');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(li.dataset.id,true)}}}
 
 /* ---------- media ---------- */
-const VEXT=/\.(mov|mp4|m4v|mkv|avi|wmv|flv|f4v|webm|3gp|3g2|mts|m2ts|ts|mpg|mpeg|mpe|ogv|vob|hevc|h265|h264|asf|divx|qt)$/i;
-function loadMedia(f,s){const url=URL.createObjectURL(f),isV=f.type.startsWith('video')||(!f.type.startsWith('image')&&VEXT.test(f.name));
+window.VEXT=null;const VEXT=/\.(mov|mp4|m4v|mkv|avi|wmv|flv|f4v|webm|3gp|3g2|mts|m2ts|ts|mpg|mpeg|mpe|ogv|vob|hevc|h265|h264|asf|divx|qt)$/i;
+window.VEXT=VEXT;function loadMedia(f,s){const url=URL.createObjectURL(f),isV=f.type.startsWith('video')||(!f.type.startsWith('image')&&VEXT.test(f.name));
  if(!isV&&!f.type.startsWith('image'))return;
  const keep=s.bg;let el;
  if(isV){el=document.createElement('video');el.muted=true;el.playsInline=true;el.preload='auto';el.src=url;
@@ -610,7 +610,7 @@ function makeStrip(s,url){const v=document.createElement('video');v.muted=true;v
   const c=document.createElement('canvas');c.width=Wt;c.height=H;const x=c.getContext('2d');let k=0;const tgt=()=>s.bg&&s.bg.strip?s.bg:null;
   const next=()=>{if(k>=n){v.removeAttribute('src');v.load();return}v.currentTime=Math.min(D-.05,(k+.5)*D/n)};
   v.onseeked=()=>{x.drawImage(v,0,0,Wt,H);const im=new Image();im.onload=()=>scheduleTL();im.src=c.toDataURL('image/jpeg',.6);const b=tgt();const arr=b?b.strip:out;arr.push(im);if(b){b.stripN=n;b.tileW=Wt}else{s._sn=n;s._tw=Wt}k++;next()};next()}}
-function makePeaks(s,f,into){if(f.size>900*1048576)return;f.arrayBuffer().then(buf=>{const oc=new OfflineAudioContext(1,1,f.size>150*1048576?4000:16000);return oc.decodeAudioData(buf)}).then(ab=>{const pps=20,ch=ab.getChannelData(0),sr=ab.sampleRate,n=Math.ceil(ab.duration*pps),pk=new Float32Array(n),st=Math.floor(sr/pps);
+function makePeaks(s,f,into){if(f.size>1400*1048576)return;const oc0=()=>new OfflineAudioContext(1,1,f.size>150*1048576?4000:16000);(f.size>900*1048576?Promise.reject(new Error('big')):f.arrayBuffer().then(buf=>oc0().decodeAudioData(buf))).catch(e=>{const isV=/^video\//.test(f.type)||(window.VEXT&&VEXT.test(f.name));if(!isV||window.claude||typeof ffConvert!=='function')throw e;return ffConvert(f,()=>{},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','8000','-f','wav','out.wav']}).then(w=>oc0().decodeAudioData(w))}).then(ab=>{const pps=20,ch=ab.getChannelData(0),sr=ab.sampleRate,n=Math.ceil(ab.duration*pps),pk=new Float32Array(n),st=Math.floor(sr/pps);
   for(let i=0;i<n;i++){let m=0;const a=i*st,e=Math.min(ch.length,a+st);for(let j=a;j<e;j+=16){const q=Math.abs(ch[j]);if(q>m)m=q}pk[i]=m}
   let mx=0;for(const q of pk)if(q>mx)mx=q;if(mx>0)for(let i=0;i<n;i++)pk[i]/=mx;
   const b=into||(s.bg&&s.bg.strip?s.bg:null);if(b){b.peaks=pk;b.pps=pps;b.pmax=mx}else{s._peaks=pk;s._pmax=mx}scheduleTL()}).catch(()=>{})}
@@ -821,8 +821,8 @@ function drawVid(cn,s,off=0,full=cn.width){const x=cn.getContext('2d'),w=cn.widt
  if(b.type==='video'&&b.strip&&b.strip.length){const D=b.el.duration||1,N=b.stripN||b.strip.length,tw=Math.max(8,(b.tileW||100)*SH/56);for(let X=-(off%tw);X<w;X+=tw){const im=b.strip[Math.max(0,Math.min(b.strip.length-1,Math.floor(stAt(X+tw/2)/D*N)))];if(im&&im.complete)x.drawImage(im,X,0,tw,SH)}}
  else if(b.type==='image'&&b.el.naturalWidth){const tw=SH*b.el.naturalWidth/b.el.naturalHeight;for(let X=-(off%tw);X<w;X+=tw)x.drawImage(b.el,X,0,tw,SH)}
  else if(b.type==='color'){const g=x.createLinearGradient(-off,0,full-off,0);g.addColorStop(0,b.c1);g.addColorStop(1,b.c2);x.fillStyle=g;x.fillRect(0,0,w,SH)}
- x.fillStyle=P.vmute?'#2a2f3d':'#3d4bb0';x.fillRect(0,SH+2,w,h-SH-2);x.fillStyle=P.vmute?'#4d5260':'#b3bcff';
- if(b.type==='video'){if(b.peaks){if(s.volOn===false||s.rev)x.fillStyle='#4d5260';waveF(x,b.peaks,b.pps,stAt,w,SH+2,h-SH-2)}else x.fillRect(0,SH+2+(h-SH-2)/2,w,1)}}
+ x.fillStyle=P.vmute?'#262a36':'#3d4bb0';x.fillRect(0,SH+2,w,h-SH-2);x.fillStyle=P.vmute?'#7d8499':'#b3bcff';
+ if(b.type==='video'){if(b.peaks){if(s.volOn===false||s.rev)x.fillStyle='#7d8499';waveF(x,b.peaks,b.pps,stAt,w,SH+2,h-SH-2)}else x.fillRect(0,SH+2+(h-SH-2)/2,w,1)}}
 function drawEnv(x,w,h,T,r,t0=0,off=0,full=w){const PX=t2=>(t2-t0)/T*full-off,E=P.env||[],Y=v=>h-(Math.min(2,v)/2)*(h-2*r)-r;x.save();x.strokeStyle='#2b1f00';x.lineWidth=Math.max(1.5,r*.6);x.beginPath();if(!E.length){x.moveTo(0,Y(1));x.lineTo(w,Y(1))}else{x.moveTo(0,Y(E[0].v));for(const p of E)x.lineTo(PX(p.t),Y(p.v));x.lineTo(w,Y(E[E.length-1].v))}x.stroke();x.fillStyle='#fff';x.strokeStyle='#7a5f00';for(const p of E){x.beginPath();x.arc(PX(p.t),Y(p.v),r,0,7);x.fill();x.lineWidth=r*.5;x.stroke()}x.restore()}
 function mFade(g,x){const fi=Math.min(g.fi||0,g.len),fo=Math.min(g.fo||0,g.len);let f=1;if(fi>0)f=Math.min(f,(x-g.a)/fi);if(fo>0)f=Math.min(f,(g.a+g.len-x)/fo);return Math.max(0,Math.min(1,f))}
 function mFadeAt(x){const g=MS().find(q=>x>=q.a&&x<q.a+q.len);return g?mFade(g,x):1}

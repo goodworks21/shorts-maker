@@ -674,9 +674,12 @@ async function sttRun(){if(sttBusy)return;if(window.claude){$('#sttMsg').innerHT
  if(sttDir&&sttDir.queryPermission){let pm='denied';try{pm=await sttDir.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await sttDir.requestPermission({mode:'readwrite'})}catch(e){}if(pm!=='granted'){say(`'${sttDir.name}' 폴더를 쓸 수 있게 허락해 주세요. 허락하지 않으려면 폴더 옆 ✕를 눌러 브라우저 저장 공간을 쓰세요.`);return}}sttBusy=true;B.disabled=true;stop.hidden=false;let dead=false;stop.onclick=()=>{dead=true;if(sttW){sttW.terminate();sttW=null}fin();say('받아쓰기를 멈췄어요.')};
  const fin=()=>{sttBusy=false;B.disabled=false;stop.hidden=true;clearInterval(tk)};let tk=0;
  try{say('영상에서 소리를 꺼내는 중…');pause();
-  const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
-  let S=0,any=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el&&!sc.rev&&sc.volOn!==false){const ab=await dec(el.src);if(ab){any=1;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);src.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}
-  if(!any){say('영상에서 소리를 찾지 못했어요.');fin();return}
+  const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,(async()=>{let blob=null;try{blob=await fetch(src).then(r=>r.blob())}catch(_){return null}
+    try{return await oc.decodeAudioData(await blob.arrayBuffer())}catch(e){console.warn('decodeAudioData failed, trying ffmpeg',e)}
+    if(window.claude)return null;say('이 영상의 소리는 바로 못 읽어서 변환 도구로 꺼내는 중… (처음 한 번은 약 30MB를 받아요)');
+    try{const wav=await ffConvert(new File([blob],'v.'+((blob.type.split('/')[1]||'mp4').replace(/[^a-z0-9]/g,'')||'mp4')),pr=>{if(pr>=0)say(`영상 소리를 꺼내는 중… ${Math.floor(pr*100)}%`)},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','16000','-f','wav','out.wav']});return await oc.decodeAudioData(wav)}catch(e){console.warn('ffmpeg audio failed',e);return null}})());return cache.get(src)};
+  let S=0,any=0,seen=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el){seen=1;const ab=await dec(el.getAttribute('src')||el.src);if(ab){any=1;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);src.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}
+  if(!any){say(!seen?'받아쓸 영상이 없어요. 영상 트랙에 영상을 넣어 주세요.':window.claude?'이 영상의 소리를 읽지 못했어요. 영상에 소리가 없거나, Claude 안에서는 읽을 수 없는 형식이에요. 홈 화면 앱 버전에서 해 보세요.':'영상에서 소리를 찾지 못했어요. 소리가 없는 영상이거나 읽을 수 없는 형식이에요.');fin();return}
   const audio=(await oc.startRendering()).getChannelData(0),copy=new Float32Array(audio);if(dead)return;
   const files={},t0=performance.now();let phase='dl';
   tk=setInterval(()=>{if(phase==='run')say(`받아쓰는 중… ${Math.round((performance.now()-t0)/1000)}초 지남 (영상 ${fmt(TT)}) · 그동안 다른 작업을 해도 돼요`)},1000);
@@ -1665,19 +1668,19 @@ self.onmessage=async e=>{const d=e.data;try{
   core.setLogger(m=>self.postMessage({t:'log',m:m&&m.message||''}));core.setProgress(p=>self.postMessage({t:'prog',p:p.progress,time:p.time}))}
  self.postMessage({t:'run'});const inN='in.'+d.ext;core.FS.writeFile(inN,new Uint8Array(d.buf));
  core.exec(...d.args.map(a=>a==='$IN'?inN:a));const ret=core.ret;try{core.reset()}catch(_){}
- let out=null;try{out=core.FS.readFile('out.mp4')}catch(_){}try{core.FS.unlink(inN)}catch(_){}try{core.FS.unlink('out.mp4')}catch(_){}
+ const on=d.out||'out.mp4';let out=null;try{out=core.FS.readFile(on)}catch(_){}try{core.FS.unlink(inN)}catch(_){}try{core.FS.unlink(on)}catch(_){}
  if(ret!==0||!out||!out.length)throw new Error('ffmpeg ret '+ret);self.postMessage({t:'done',buf:out.buffer},[out.buffer])
 }catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)})}}`;
 let ffW=null,ffQ=Promise.resolve();
-function ffConvert(f,onP){const job=()=>new Promise(async(ok,no)=>{
+function ffConvert(f,onP,opt){const job=()=>new Promise(async(ok,no)=>{
   if(f.size>1.4*1073741824){no(new Error('too big'));return}
   if(!ffW){try{ffW=new Worker(URL.createObjectURL(new Blob([FFW],{type:'text/javascript'})))}catch(e){no(e);return}}
   let dur=0;const w=ffW;w.onerror=e=>{ffW=null;try{w.terminate()}catch(_){}no(new Error('worker failed'))};
   w.onmessage=e=>{const m=e.data;if(m.t==='log'){const q=/Duration: (\d+):(\d+):([\d.]+)/.exec(m.m);if(q)dur=+q[1]*3600+ +q[2]*60+ +q[3]}
    else if(m.t==='run')onP(-1);else if(m.t==='prog'){let pr=m.p;if(!(pr>0&&pr<=1)&&dur&&m.time>0){pr=m.time/1e6/dur;if(pr>1)pr=m.time/dur}if(pr>=0&&pr<=1)onP(pr)}
-   else if(m.t==='done')ok(new File([m.buf],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'}));else if(m.t==='err'){no(new Error(m.m))}};
+   else if(m.t==='done')ok(opt&&opt.raw?m.buf:new File([m.buf],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'}));else if(m.t==='err'){no(new Error(m.m))}};
   onP(-2);let buf;try{buf=await f.arrayBuffer()}catch(e){no(e);return}
-  w.postMessage({buf,ext:(f.name.split('.').pop()||'mov').toLowerCase().replace(/[^a-z0-9]/g,'')||'mov',args:['-i','$IN','-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-vf',"scale='trunc(min(iw,1920*iw/max(iw,ih))/2)*2':-2",'-c:a','aac','-b:a','160k','-movflags','+faststart','out.mp4']},[buf])});
+  w.postMessage({buf,out:opt&&opt.out,ext:(f.name.split('.').pop()||'mov').toLowerCase().replace(/[^a-z0-9]/g,'')||'mov',args:opt&&opt.args?opt.args:['-i','$IN','-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-vf',"scale='trunc(min(iw,1920*iw/max(iw,ih))/2)*2':-2",'-c:a','aac','-b:a','160k','-movflags','+faststart','out.mp4']},[buf])});
  const p=ffQ.then(job,job);ffQ=p.catch(()=>{});return p}
 function convMsg(name,pr){cutMsg(pr===-2?`'${name}' — 브라우저가 바로 못 여는 형식(아이폰 HEVC 등)이라 변환을 준비해요…`:pr===-1?`'${name}' 변환 도구를 불러왔어요. 변환을 시작해요… (처음 한 번은 약 30MB를 내려받아요)`:`'${name}' 변환 중… ${Math.floor(pr*100)}% · 끝나면 자동으로 바뀌어요. 다른 작업을 해도 돼요.`)}
 function convFail(name,e){console.warn('convert failed',e);cutMsg(window.claude?`'${name}'은 이 브라우저가 바로 못 여는 형식이에요. Claude 안에서는 변환 도구를 쓸 수 없어요. 홈 화면 앱 버전(goodworks21.github.io/shorts-maker)에서 넣어 주세요.`:String(e&&e.message)==='too big'?`'${name}'은 너무 커서(1.4GB 이상) 변환할 수 없어요. 짧게 잘라서 넣어 주세요.`:`'${name}' 영상을 변환하지 못했어요. 인터넷 연결을 확인하고 다시 넣어 주세요.`)}

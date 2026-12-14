@@ -610,20 +610,51 @@ function makeStrip(s,url){const v=document.createElement('video');v.muted=true;v
   const c=document.createElement('canvas');c.width=Wt;c.height=H;const x=c.getContext('2d');let k=0;const tgt=()=>s.bg&&s.bg.strip?s.bg:null;
   const next=()=>{if(k>=n){v.removeAttribute('src');v.load();return}v.currentTime=Math.min(D-.05,(k+.5)*D/n)};
   v.onseeked=()=>{x.drawImage(v,0,0,Wt,H);const im=new Image();im.onload=()=>scheduleTL();im.src=c.toDataURL('image/jpeg',.6);const b=tgt();const arr=b?b.strip:out;arr.push(im);if(b){b.stripN=n;b.tileW=Wt}else{s._sn=n;s._tw=Wt}k++;next()};next()}}
+/* fast path: pull only the audio track out of an MP4/MOV file and decode it with WebCodecs (no video decoding, no playback) */
+async function mp4AudioScan(file,sink,onP){if(!window.AudioDecoder||!file||!file.slice)return null;
+ const rd=async(o,n)=>new Uint8Array(await file.slice(o,o+n).arrayBuffer()),U32=(b,o)=>((b[o]<<24)>>>0)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3],U64=(b,o)=>U32(b,o)*4294967296+U32(b,o+4),T=(b,o)=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);
+ let pos=0,M=null,guard=0;while(pos+8<=file.size&&guard++<200){const h=await rd(pos,16);let sz=U32(h,0),hl=8;const ty=T(h,4);if(sz===1){sz=U64(h,8);hl=16}else if(sz===0)sz=file.size-pos;if(sz<8)return null;if(ty==='moov'){if(sz>200*1048576)return null;M=await rd(pos,sz);M.hl=hl;break}pos+=sz}
+ if(!M)return null;
+ const boxes=(s0,e0)=>{const out=[];let p=s0;while(p+8<=e0){let sz=U32(M,p),hl=8;const ty=T(M,p+4);if(sz===1){sz=U64(M,p+8);hl=16}else if(sz===0)sz=e0-p;if(sz<8||p+sz>e0)break;out.push({ty,s:p+hl,e:p+sz});p+=sz}return out},kid=(b,ty)=>b&&boxes(b.s,b.e).find(x=>x.ty===ty);
+ let tr=null;for(const t of boxes(M.hl,M.length).filter(b=>b.ty==='trak')){const md=kid(t,'mdia'),hd=kid(md,'hdlr');if(hd&&T(M,hd.s+8)==='soun'){tr={md,mdhd:kid(md,'mdhd'),stbl:kid(kid(md,'minf'),'stbl')};break}}
+ if(!tr||!tr.stbl)return null;const st=tr.stbl,sd=kid(st,'stsd');if(!sd)return null;
+ const es=sd.s+8,ety=T(M,es+4);if(ety!=='mp4a')return null;
+ let asc=null,oti=0x40;for(let i=es+8;i<Math.min(sd.e-4,es+400);i++)if(T(M,i)==='esds'){let p=i+8;const len=()=>{let n=0;for(let k=0;k<4;k++){const c=M[p++];n=(n<<7)|(c&127);if(!(c&128))break}return n};
+   while(p<sd.e){const tag=M[p++],l=len();if(tag===3){p+=2;const f=M[p++];if(f&128)p+=2;if(f&64)p+=1+M[p];if(f&32)p+=2}else if(tag===4){oti=M[p];p+=13}else if(tag===5){asc=M.slice(p,p+l);break}else p+=l}break}
+ if(oti!==0x40||!asc||asc.length<2)return null;
+ const aot=asc[0]>>3,fi=((asc[0]&7)<<1)|(asc[1]>>7),chc=(asc[1]>>3)&15,FR=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
+ let sr=FR[fi]||((U32(M,es+8+24)>>>16)||44100),nch=chc||2;
+ const sz=kid(st,'stsz'),sc=kid(st,'stsc'),co=kid(st,'stco')||kid(st,'co64'),c64=co&&T(M,co.s-4)==='co64';if(!sz||!sc||!co)return null;
+ const fixed=U32(M,sz.s+4),cnt=U32(M,sz.s+8),size=i=>fixed||U32(M,sz.s+12+i*4);
+ const nco=U32(M,co.s+4),coff=i=>c64?U64(M,co.s+8+i*8):U32(M,co.s+8+i*4),nsc=U32(M,sc.s+4),scE=i=>[U32(M,sc.s+8+i*12),U32(M,sc.s+12+i*12)];
+ const cfg={codec:'mp4a.40.'+(aot===5||aot===29?2:aot),sampleRate:sr,numberOfChannels:nch,description:asc};
+ try{const sup=await AudioDecoder.isConfigSupported(cfg);if(!sup||!sup.supported)return null}catch(_){return null}
+ let err=null;const dec=new AudioDecoder({output:a=>{try{const n=a.numberOfFrames,c=a.numberOfChannels,buf=new Float32Array(n),tmp=c>1?new Float32Array(n):null;a.copyTo(buf,{planeIndex:0,format:'f32-planar'});if(tmp){a.copyTo(tmp,{planeIndex:1,format:'f32-planar'});for(let i=0;i<n;i++)buf[i]=(buf[i]+tmp[i])*.5}sink(buf,a.sampleRate||sr)}catch(e){err=e}finally{a.close()}},error:e=>{err=e}});
+ dec.configure(cfg);let si=0,ts=0,ci=0;const per=1024/sr*1e6;
+ for(let e=0;e<nsc&&si<cnt;e++){const [first,spc]=scE(e),next=e+1<nsc?scE(e+1)[0]:nco+1;
+  for(let ch=first;ch<next&&si<cnt;ch++){let o=coff(ch-1),tot=0;for(let k=0;k<spc&&si+k<cnt;k++)tot+=size(si+k);const data=await rd(o,tot);let q=0;
+   for(let k=0;k<spc&&si<cnt;k++,si++){const n=size(si);dec.decode(new EncodedAudioChunk({type:'key',timestamp:Math.round(ts),data:data.subarray(q,q+n)}));q+=n;ts+=per}
+   if(err)throw err;if(dec.decodeQueueSize>64)await new Promise(r=>dec.addEventListener('dequeue',r,{once:true}));if(onP&&!(++ci%40))onP(si/cnt)}}
+ await dec.flush();dec.close();if(err)throw err;return {sr,frames:cnt*1024}}
+async function mp4AudioBuffer(file,outSR,onP){let out=null,pos=0,acc=0,frac=0,sum=0,nsum=0,inSR=0;
+ const r=await mp4AudioScan(file,(buf,sr)=>{if(!out){inSR=sr;out=new Float32Array(Math.ceil(file.__dur||0)*outSR+outSR*60)}const step=inSR/outSR;for(let i=0;i<buf.length;i++){sum+=buf[i];nsum++;frac+=1;if(frac>=step){frac-=step;if(pos>=out.length){const n=new Float32Array(out.length*2);n.set(out);out=n}out[pos++]=sum/nsum;sum=0;nsum=0}}},onP);
+ if(!r||!out||!pos)return null;const ab=new AudioBuffer({length:pos,numberOfChannels:1,sampleRate:outSR});ab.copyToChannel(out.subarray(0,pos),0);return ab}
+async function mp4Peaks(file,pps){let pk=[],cur=0,n=0,per=0;const r=await mp4AudioScan(file,(buf,sr)=>{if(!per)per=Math.max(1,Math.floor(sr/pps));for(let i=0;i<buf.length;i++){const q=Math.abs(buf[i]);if(q>cur)cur=q;if(++n>=per){pk.push(cur);cur=0;n=0}}});if(!r||!pk.length)return null;return Float32Array.from(pk)}
+window.__fa={mp4AudioBuffer:(...a)=>mp4AudioBuffer(...a),mp4Peaks:(...a)=>mp4Peaks(...a)};const isMp4ish=f=>/\.(mp4|m4v|mov|m4a|3gp|qt)$/i.test(f.name||'')||/video\/(mp4|quicktime)|audio\/(mp4|x-m4a|aac)/.test(f.type||'');
 /* read a file's sound by playing it silently at 4x through Web Audio — works for anything the browser can play */
 let elQ=Promise.resolve();
-function elAudioBuffer(src,onP){const job=async()=>{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{await ac.resume()}catch(_){}
+function elAudioBuffer(src,onP){const job=async()=>{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,1500))])}catch(_){}if(ac.state!=='running'){try{ac.close()}catch(_){}throw new Error('audio context not running')}
  const a=new Audio();a.preload='auto';a.preservesPitch=false;a.mozPreservesPitch=false;a.webkitPreservesPitch=false;a.src=src;
  try{await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('load'));setTimeout(()=>no(new Error('timeout')),20000)});
   const rate=4,dur=a.duration;if(!(dur>0))throw new Error('no duration');const node=ac.createMediaElementSource(a),sp=ac.createScriptProcessor(4096,1,1),g=ac.createGain();g.gain.value=0;
   const chunks=[];let on=false;sp.onaudioprocess=e=>{if(on)chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};node.connect(sp);sp.connect(g);g.connect(ac.destination);
-  a.playbackRate=rate;a.currentTime=0;a.addEventListener('playing',()=>{on=true},{once:true});await a.play();
-  await new Promise(ok=>{const iv=setInterval(()=>{if(onP)onP(Math.min(1,a.currentTime/dur));if(a.ended||a.currentTime>=dur-.02){clearInterval(iv);setTimeout(ok,250)}},250);a.onended=()=>{}});
+  a.playbackRate=rate;a.currentTime=0;a.addEventListener('playing',()=>{on=true},{once:true});await Promise.race([a.play(),new Promise((_,no)=>setTimeout(()=>no(new Error('play timeout')),8000))]);
+  await new Promise((ok,no)=>{let last=-1,still=0;const t0=performance.now(),lim=(dur/rate)*3000+20000;const iv=setInterval(()=>{if(onP)onP(Math.min(1,a.currentTime/dur));if(a.ended||a.currentTime>=dur-.02){clearInterval(iv);setTimeout(ok,250);return}if(a.currentTime===last){if(++still>=20){clearInterval(iv);no(new Error('stalled'))}}else{still=0;last=a.currentTime}if(performance.now()-t0>lim){clearInterval(iv);no(new Error('too slow'))}},250)});
   on=false;a.pause();let n=0;for(const c of chunks)n+=c.length;const R=ac.sampleRate/rate,want=Math.min(n,Math.ceil(dur*R));if(want<R*0.2)throw new Error('silent');
   const ab=new AudioBuffer({length:want,numberOfChannels:1,sampleRate:Math.max(3000,Math.round(R))}),d=new Float32Array(want);let o=0;for(const c of chunks){if(o>=want)break;d.set(c.subarray(0,Math.min(c.length,want-o)),o);o+=c.length}ab.copyToChannel(d,0);return ab}
  finally{try{a.pause();a.removeAttribute('src');a.load()}catch(_){}try{await ac.close()}catch(_){}}};
  const p=elQ.then(job,job);elQ=p.catch(()=>{});return p}
-function makePeaks(s,f,into){if(f.size>4000*1048576)return;const oc0=()=>new OfflineAudioContext(1,1,f.size>150*1048576?4000:16000);(f.size>150*1048576?Promise.reject(new Error('big')):f.arrayBuffer().then(buf=>oc0().decodeAudioData(buf))).catch(e=>{const u=URL.createObjectURL(f);return elAudioBuffer(u).finally(()=>setTimeout(()=>URL.revokeObjectURL(u),1000))}).catch(e=>{const isV=/^video\//.test(f.type)||(window.VEXT&&VEXT.test(f.name));if(!isV||window.claude||typeof ffConvert!=='function')throw e;return ffConvert(f,()=>{},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','8000','-f','wav','out.wav']}).then(w=>oc0().decodeAudioData(w))}).then(ab=>{const pps=20,ch=ab.getChannelData(0),sr=ab.sampleRate,n=Math.ceil(ab.duration*pps),pk=new Float32Array(n),st=Math.floor(sr/pps);
+function makePeaks(s,f,into){if(f.size>4000*1048576)return;if(isMp4ish(f)&&!f.__noFast){mp4Peaks(f,20).then(pk=>{if(!pk)throw 0;let mx=0;for(const q of pk)if(q>mx)mx=q;if(mx>0)for(let i=0;i<pk.length;i++)pk[i]/=mx;const b=into||(s&&s.bg&&s.bg.strip?s.bg:null);if(b){b.peaks=pk;b.pps=20;b.pmax=mx}else if(s){s._peaks=pk;s._pmax=mx}scheduleTL()}).catch(e=>{if(e)console.warn('fast peaks failed',e);try{Object.defineProperty(f,'__noFast',{value:true})}catch(_){}makePeaks(s,f,into)});return}const oc0=()=>new OfflineAudioContext(1,1,f.size>150*1048576?4000:16000);(f.size>150*1048576?Promise.reject(new Error('big')):f.arrayBuffer().then(buf=>oc0().decodeAudioData(buf))).catch(e=>{const u=URL.createObjectURL(f);return elAudioBuffer(u).finally(()=>setTimeout(()=>URL.revokeObjectURL(u),1000))}).catch(e=>{const isV=/^video\//.test(f.type)||(window.VEXT&&VEXT.test(f.name));if(!isV||window.claude||typeof ffConvert!=='function')throw e;return ffConvert(f,()=>{},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','8000','-f','wav','out.wav']}).then(w=>oc0().decodeAudioData(w))}).then(ab=>{const pps=20,ch=ab.getChannelData(0),sr=ab.sampleRate,n=Math.ceil(ab.duration*pps),pk=new Float32Array(n),st=Math.floor(sr/pps);
   for(let i=0;i<n;i++){let m=0;const a=i*st,e=Math.min(ch.length,a+st);for(let j=a;j<e;j+=16){const q=Math.abs(ch[j]);if(q>m)m=q}pk[i]=m}
   let mx=0;for(const q of pk)if(q>mx)mx=q;if(mx>0)for(let i=0;i<n;i++)pk[i]/=mx;
   const b=into||(s.bg&&s.bg.strip?s.bg:null);if(b){b.peaks=pk;b.pps=pps;b.pmax=mx}else{s._peaks=pk;s._pmax=mx}scheduleTL()}).catch(()=>{})}
@@ -687,12 +718,13 @@ async function sttRun(){if(sttBusy)return;if(window.claude){$('#sttMsg').innerHT
  if(sttDir&&sttDir.queryPermission){let pm='denied';try{pm=await sttDir.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await sttDir.requestPermission({mode:'readwrite'})}catch(e){}if(pm!=='granted'){say(`'${sttDir.name}' 폴더를 쓸 수 있게 허락해 주세요. 허락하지 않으려면 폴더 옆 ✕를 눌러 브라우저 저장 공간을 쓰세요.`);return}}sttBusy=true;B.disabled=true;stop.hidden=false;let dead=false;stop.onclick=()=>{dead=true;if(sttW){sttW.terminate();sttW=null}fin();say('받아쓰기를 멈췄어요.')};
  const fin=()=>{sttBusy=false;B.disabled=false;stop.hidden=true;clearInterval(tk)};let tk=0;
  try{say('영상에서 소리를 꺼내는 중…');pause();
-  const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,(async()=>{let blob=null;try{blob=await fetch(src).then(r=>r.blob())}catch(_){return null}
+  const SR=16000,TT=vTot(),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(TT*SR)),SR),cache=new Map(),srcName=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,(async()=>{let blob=null;try{blob=await fetch(src).then(r=>r.blob())}catch(_){return null}
+    const fl=new File([blob],(srcName.get(src)||'v.mp4'),{type:blob.type});if(isMp4ish(fl)){try{say('영상 소리를 꺼내는 중… (소리 부분만 바로 읽어요)');const ab=await mp4AudioBuffer(fl,16000,pr=>say(`영상 소리를 꺼내는 중… ${Math.floor(pr*100)}%`));if(ab)return ab}catch(e){console.warn('fast audio failed',e)}}
     if(blob.size<150*1048576){try{return await oc.decodeAudioData(await blob.arrayBuffer())}catch(e){console.warn('decodeAudioData failed, trying playback capture',e)}}
     try{say('영상 소리를 꺼내는 중… (영상을 소리 없이 빠르게 재생해서 읽어요)');return await elAudioBuffer(src,pr=>say(`영상 소리를 꺼내는 중… ${Math.floor(pr*100)}%`))}catch(e){console.warn('capture failed',e)}
     if(window.claude)return null;say('이 영상의 소리는 바로 못 읽어서 변환 도구로 꺼내는 중… (처음 한 번은 약 30MB를 받아요)');
     try{const wav=await ffConvert(new File([blob],'v.'+((blob.type.split('/')[1]||'mp4').replace(/[^a-z0-9]/g,'')||'mp4')),pr=>{if(pr>=0)say(`영상 소리를 꺼내는 중… ${Math.floor(pr*100)}%`)},{raw:1,out:'out.wav',args:['-i','$IN','-vn','-ac','1','-ar','16000','-f','wav','out.wav']});return await oc.decodeAudioData(wav)}catch(e){console.warn('ffmpeg audio failed',e);return null}})());return cache.get(src)};
-  let S=0,any=0,seen=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el){seen=1;const ab=await dec(el.getAttribute('src')||el.src);if(ab){any=1;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);src.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}
+  let S=0,any=0,seen=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el){seen=1;const sv=el.getAttribute('src')||el.src;srcName.set(sv,sc.bg.name||'v.mp4');const ab=await dec(sv);if(ab){any=1;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);src.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}
   if(!any){say(!seen?'받아쓸 영상이 없어요. 영상 트랙에 영상을 넣어 주세요.':window.claude?'이 영상의 소리를 읽지 못했어요. 영상에 소리가 없거나, Claude 안에서는 읽을 수 없는 형식이에요. 홈 화면 앱 버전에서 해 보세요.':'영상에서 소리를 찾지 못했어요. 소리가 없는 영상이거나 읽을 수 없는 형식이에요.');fin();return}
   const audio=(await oc.startRendering()).getChannelData(0),copy=new Float32Array(audio);if(dead)return;
   const files={},t0=performance.now();let phase='dl';

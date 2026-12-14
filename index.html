@@ -140,7 +140,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 
 <style>
 .panel{background:var(--pn);border-radius:20px;padding:6px 6px 14px}
-@media(min-width:861px){.panel.fit{display:flex;flex-direction:column;overflow:hidden}button.b.instbtn{margin-left:auto;align-self:center;min-height:30px;padding:0 14px;font-size:13px;font-weight:700;gap:6px;background:#1e90ff;border-color:#1e90ff;color:#fff}button.b.instbtn:hover{filter:brightness(1.1)}button.b.instbtn:disabled{opacity:.6}#vsplit{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:col-resize;z-index:30;touch-action:none}#vsplit::after{content:'';position:absolute;left:2px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:3px;background:var(--line);transition:background .15s}#vsplit:hover::after,#vsplit.on::after{background:#1e90ff;height:80px;margin-top:-40px}@media(max-width:1060px){#vsplit{display:none}}@media(min-width:1061px){html.wide .app{max-width:none;margin:0;padding-left:var(--apl);padding-right:16px;justify-content:start;grid-template-columns:250px var(--mw) var(--rw)}html.wide{--midmax:var(--mw)}}.panel.fit .pbody{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}}
+@media(min-width:861px){.panel.fit{display:flex;flex-direction:column;overflow:hidden}button.b.instbtn{margin-left:auto;align-self:center;min-height:30px;padding:0 14px;font-size:13px;font-weight:700;gap:6px;background:#1e90ff;border-color:#1e90ff;color:#fff}button.b.instbtn:hover{filter:brightness(1.1)}button.b.instbtn:disabled{opacity:.6}#vsplit{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:col-resize;z-index:30;touch-action:none}#vsplit::after{content:'';position:absolute;left:2px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:3px;background:var(--line);transition:background .15s}#vsplit:hover::after,#vsplit.on::after{background:#1e90ff;height:80px;margin-top:-40px}@media(max-width:1060px){#vsplit{display:none}}@media(min-width:1061px){html.wide .app{max-width:none;margin:0;padding-left:var(--apl);padding-right:16px;justify-content:start;grid-template-columns:var(--lw,250px) var(--mw) var(--rw)}html.wide{--midmax:var(--mw)}}.panel.fit .pbody{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding:4px}
 .tabs button{flex:none;line-height:24px;border:0;background:none;padding:10px 16px;border-radius:12px;font-weight:700;color:var(--mut);cursor:pointer;min-height:44px}
 .tabs button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -1215,7 +1215,7 @@ $('#adjF').onclick=e=>{const b=e.target.closest('[data-fx]');if(!b)return;const 
 /* ---------- aspect ratio ---------- */
 const RES=[[320,240,'4:3'],[640,480,'4:3'],[1280,720,'16:9'],[1280,960,'4:3'],[1920,1080,'16:9'],[1920,1440,'4:3'],[3840,2160,'16:9'],[4096,2160,'256:135']];
 function arSize(){const L=P.ar==='16:9';cv.width=L?1280:720;cv.height=L?720:1280}
-function setAR(a){P.ar=a;arSize();$('#phone').classList.toggle('land',a==='16:9');$$('.arb button').forEach(b=>b.classList.toggle('on',b.dataset.ar===a));
+function setAR(a){P.ar=a;arSize();$('#phone').classList.toggle('land',a==='16:9');if(window.layFit){layFit();setTimeout(()=>{renderHeads();renderTL()},0)}$$('.arb button').forEach(b=>b.classList.toggle('on',b.dataset.ar===a));
  const rs=$('#res'),keep=rs.selectedIndex>=0?rs.selectedIndex:4,L=a==='16:9';rs.innerHTML=RES.map(([w,h,r],i)=>{const[x,y]=L?[w,h]:[h,w],rr=L?r:r.split(':').reverse().join(':');return `<option value="${w}x${h}"${i===keep?' selected':''}>${x}x${y} (${rr})</option>`}).join('');redraw();save()}
 $$('.arb button').forEach(b=>b.onclick=()=>{if(!rec)setAR(b.dataset.ar)});
 setAR(P.ar||'9:16');
@@ -1329,7 +1329,7 @@ addEventListener('resize',()=>envDraw());
 /* ---------- top/bottom splitter ---------- */
 {const sp=$('#split'),root=document.documentElement;let topH=null,sd=null;
  try{const v=+localStorage.getItem('shorts-top-h');if(v>150)topH=v}catch(_){}
- const apply=()=>{if(topH){const mx=innerHeight-170;topH=Math.max(220,Math.min(mx,topH));root.style.setProperty('--top-h',topH+'px')}else root.style.removeProperty('--top-h');scheduleTL();setTimeout(()=>{renderHeads();renderTL()},0)};
+ const apply=()=>{if(topH){const mx=innerHeight-170;topH=Math.max(220,Math.min(mx,topH));root.style.setProperty('--top-h',topH+'px')}else root.style.removeProperty('--top-h');if(window.layFit)layFit();scheduleTL();setTimeout(()=>{renderHeads();renderTL()},0)};
  sp.addEventListener('pointerdown',e=>{e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add('on');const cur=parseFloat(getComputedStyle($('#pbox')).height)+50;sd={y:e.clientY,h:cur}});
  sp.addEventListener('pointermove',e=>{if(sd&&e.pointerType==='mouse'&&e.buttons===0){sd=null;return}if(!sd)return;topH=Math.round(sd.h+(e.clientY-sd.y));apply()});
  const end=()=>{if(!sd)return;sd=null;sp.classList.remove('on');try{localStorage.setItem('shorts-top-h',String(topH))}catch(_){}};
@@ -1452,17 +1452,21 @@ window.__dbg=()=>({t,pxs,fos:P.scenes.map(s=>s.fo||0),trDs:P.scenes.map(s=>s.trD
 /* ---------- right panel splitter: middle grows, right panel moves right ---------- */
 {const vs=$('#vsplit'),root=document.documentElement,app=$('.app');let L=null,vd=null;
  try{const v=JSON.parse(localStorage.getItem('shorts-lay2')||'null');if(v&&v.mw>0)L=v}catch(_){}
- const fitTop=()=>{if(!L||innerWidth<=1060)return;const mw=L.mw-20,land=P.ar==='16:9';const th=land?mw/(9/16*1.75)+50:mw*16/9+50;if(window.setTopH)setTopH(Math.round(th))};
- const clampL=()=>{if(!L)return;L.apl=Math.max(12,Math.round(innerWidth*.02));const avail=innerWidth-L.apl-250-16-16;L.mw=Math.max(220,Math.min(L.mw,avail-260));L.rw=Math.max(260,Math.min(L.rw0,avail-L.mw))};
- const apply=fit=>{if(L&&innerWidth>1060){clampL();root.style.setProperty('--apl',L.apl+'px');root.style.setProperty('--mw',L.mw+'px');root.style.setProperty('--rw',L.rw+'px');root.classList.add('wide')}else{root.classList.remove('wide');['--apl','--mw','--rw'].forEach(k=>root.style.removeProperty(k))}if(fit)fitTop();scheduleTL();setTimeout(()=>{renderHeads();renderTL();redraw()},0)};
+ const fitTop=()=>{if(!L||innerWidth<=1060)return;const mw=L.mw,land=P.ar==='16:9';const th=land?mw/(9/16*1.75)+50:mw*16/9+50;if(window.setTopH)setTopH(Math.round(th))};
+ const layFit=()=>{const ks=['--apl','--mw','--rw','--lw'];if(innerWidth<=1060||root.classList.contains('mob')){root.classList.remove('wide');ks.forEach(k=>root.style.removeProperty(k));return}
+  const th=parseFloat(getComputedStyle(root).getPropertyValue('--top-h'))||innerHeight*.58,apl=Math.max(12,Math.round(innerWidth*.02)),tot=innerWidth-apl-16-(innerWidth-document.documentElement.clientWidth)-2;
+  let mw=Math.round((th-50)*9/16*(P.ar==='16:9'?1.75:1));mw=Math.max(160,Math.min(mw,tot-220-300));const rem=tot-mw,lw=Math.round(Math.max(220,Math.min(460,rem*.33))),rw=rem-lw;
+  L={apl,mw,lw,rw,rw0:rw};root.style.setProperty('--apl',apl+'px');root.style.setProperty('--mw',mw+'px');root.style.setProperty('--rw',rw+'px');root.style.setProperty('--lw',lw+'px');root.classList.add('wide')};
+ window.layFit=layFit;
+ const apply=fit=>{if(fit)fitTop();layFit();scheduleTL();setTimeout(()=>{renderHeads();renderTL();redraw()},0)};
  const end=()=>{if(!vd)return;vd=null;vs.classList.remove('on');try{localStorage.setItem('shorts-lay2',JSON.stringify(L))}catch(_){}};
  vs.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();vs.setPointerCapture(e.pointerId);
   if(!L){const c=[...app.children].filter(x=>x.offsetParent!==null&&x.getBoundingClientRect().width>0),l=c[0].getBoundingClientRect(),m=c[1].getBoundingClientRect(),r=c[2].getBoundingClientRect();L={apl:Math.round(l.left),mw:Math.round(r.left-8-(l.right+8)),rw0:Math.round(r.width),rw:Math.round(r.width)}}
   vd={x:e.clientX,mw:L.mw};vs.classList.add('on')});
  vs.addEventListener('pointermove',e=>{if(!vd)return;if(e.pointerType==='mouse'&&e.buttons===0){end();return}L.mw=Math.round(vd.mw+(e.clientX-vd.x));apply(true)});
  vs.addEventListener('pointerup',end);vs.addEventListener('pointercancel',end);vs.addEventListener('lostpointercapture',end);
- vs.addEventListener('dblclick',()=>{L=null;try{localStorage.removeItem('shorts-lay2')}catch(_){}if(window.setTopH)setTopH(null);apply(false);cutMsg('화면 배치를 처음대로 돌렸어요.')});
- addEventListener('resize',()=>{if(L)apply(false)});
+ vs.addEventListener('dblclick',()=>{try{localStorage.removeItem('shorts-lay2')}catch(_){}if(window.setTopH)setTopH(null);apply(false);cutMsg('화면 배치를 처음대로 돌렸어요.')});
+ addEventListener('resize',()=>apply(false));
  try{localStorage.removeItem('shorts-rw')}catch(_){}apply(false)}
 /* ---------- install as a Mac app (Claude desktop) ---------- */
 function appIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,256,256);gr.addColorStop(0,'#ff4d6d');gr.addColorStop(1,'#7b2ff7');

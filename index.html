@@ -92,7 +92,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #adjwin #adjX{color:var(--mut)}
 #adjwin .fxr{border-color:var(--line)}#adjwin .fxr button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 
-#adjwin{flex:none!important;padding-top:8px}#adjwin .adj{border-top:0;margin:0 -2px}#adjwin #adjName{display:block!important;margin-left:auto;font-size:11px;color:var(--mut);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#adjwin .adjnote{margin:10px 4px 4px;font-size:12px;line-height:18px;color:var(--mut)}</style>
+#adjwin{flex:1.5 1 0!important;min-height:140px;padding-top:8px;overflow-y:scroll!important;scrollbar-width:auto!important;scrollbar-color:auto!important}#lcol #trwin{flex:1 1 0;min-height:110px}#adjwin::-webkit-scrollbar{width:10px}#adjwin::-webkit-scrollbar-track{background:transparent;margin:14px 0}#adjwin::-webkit-scrollbar-thumb{background:#4b5162;border-radius:6px;border:2px solid var(--pn);min-height:30px}#adjwin::-webkit-scrollbar-thumb:hover{background:#6b7284}#adjwin .adj{border-top:0;margin:0 -2px}#adjwin #adjName{display:block!important;margin-left:auto;font-size:11px;color:var(--mut);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#adjwin .adjnote{margin:10px 4px 4px;font-size:12px;line-height:18px;color:var(--mut)}</style>
 <div class="lcol" id="lcol">
 <section class="trwin" id="trwin" aria-label="장면 전환">
     <div class="ltabs" role="tablist"><button class="lt on" data-lt="tr" role="tab">장면 전환</button><button class="lt" data-lt="tt" role="tab">피처링</button></div>

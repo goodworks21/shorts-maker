@@ -119,12 +119,16 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
     <div class="adjh"><button class="at on" data-at="g">일반</button><button class="at" data-at="fx">적용된 효과</button><span id="adjName"></span></div>
     <div id="adjG">
       <div class="ar"><label><input type="checkbox" id="aVolOn"> 볼륨:</label><input type="range" id="aVol" min="0" max="400" step="5" style="accent-color:#1e90ff"><span class="pill" id="pVol"></span></div>
-      <div class="ar"><label for="aNorm">정상화:</label><span><input type="checkbox" id="aNorm"></span><span></span></div>
+      <div class="ar" hidden><label for="aNorm">정상화:</label><span><input type="checkbox" id="aNorm"></span><span></span></div>
       <div class="ar"><label for="aSpd">속도:</label><input type="range" id="aSpd" min="25" max="400" step="5" style="accent-color:#1e90ff"><span class="pill" id="pSpd"></span></div>
       <div class="ar"><label for="aPitch">원음:</label><span><input type="checkbox" id="aPitch"></span><span></span></div>
       <div class="ar"><label for="aFi">페이드 인:</label><input type="range" id="aFi" min="0" max="5" step="0.5" style="accent-color:#1e90ff"><span class="pill" id="pFi"></span></div>
       <div class="ar"><label for="aFo">페이드 아웃:</label><input type="range" id="aFo" min="0" max="5" step="0.5" style="accent-color:#1e90ff"><span class="pill" id="pFo"></span></div>
-      <div class="ar"><label for="aRev">거꾸로:</label><span><input type="checkbox" id="aRev"></span><span></span></div>
+      <div class="ar" hidden><label for="aRev">거꾸로:</label><span><input type="checkbox" id="aRev"></span><span></span></div>
+      <div class="ar"><label for="aEqP">이퀄라이저:</label><select id="aEqP" style="min-height:24px;height:24px;padding:0 6px;font-size:12px"><option value="">직접 조절</option><option value="0,0,0">기본 (평탄)</option><option value="-4,3,4">목소리 또렷하게</option><option value="6,0,-1">저음 강조</option><option value="-1,0,6">고음 강조</option><option value="2,-2,-4">부드럽게</option><option value="-12,6,-10">전화·라디오</option></select><span></span></div>
+      <div class="ar"><label for="aEqL">저음:</label><input type="range" id="aEqL" min="-12" max="12" step="1" style="accent-color:#ff9f43"><span class="pill" id="pEqL"></span></div>
+      <div class="ar"><label for="aEqM">중음:</label><input type="range" id="aEqM" min="-12" max="12" step="1" style="accent-color:#ff9f43"><span class="pill" id="pEqM"></span></div>
+      <div class="ar"><label for="aEqH">고음:</label><input type="range" id="aEqH" min="-12" max="12" step="1" style="accent-color:#ff9f43"><span class="pill" id="pEqH"></span></div>
     </div>
     <div id="adjF" hidden></div>
   </div>
@@ -523,7 +527,7 @@ function comp(c,A,B,p,k,W,H){p=Math.max(0,Math.min(1,p));const e=p<.5?2*p*p:1-(-
 function envAt(tt){const E=P.env;if(!E||!E.length)return 1;if(tt<=E[0].t)return E[0].v;for(let i=1;i<E.length;i++)if(tt<=E[i].t){const a=E[i-1],b=E[i],f=(tt-a.t)/Math.max(1e-6,b.t-a.t);return a.v+(b.v-a.v)*f}return E[E.length-1].v}
 function xDrawMedia(tt,W,H){for(const T of P.xtr||[]){if(T.type==='sub'||T.on===false)continue;const c=T.clips.find(q=>tt>=q.a&&tt<q.b);if(!c||!c.el)continue;const el=c.el,iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;if(!iw)continue;const sc=Math.min(W/iw,H/ih)*(c.z||1),dw=iw*sc,dh=ih*sc;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.drawImage(el,(W-dw)/2,(H-dh)/2,dw,dh)}}
 function xDrawSubs(tt){let n=0;for(const T of P.xtr||[]){if(T.type!=='sub')continue;n++;if(T.on===false||P.subOn===false)continue;const c=T.clips.find(q=>tt>=q.a&&tt<q.b);if(c){const yy=T.y??Math.max(8,(P.st.y??74)-13*n);if(c.fi||c.fo){ctx.save();ctx.globalAlpha*=tFade(c,tt);drawCap({text:c.text,anim:'none',dur:c.b-c.a},tt-c.a,yy);ctx.restore()}else drawCap({text:c.text,anim:'fade',dur:c.b-c.a},tt-c.a,yy)}}}
-function xSync(force){for(const T of P.xtr||[]){if(T.type==='music'){for(const c of T.clips){const el=c.el;if(!el)continue;const inside=(window._solo&&window._solo.filt?window._solo.set.has(c):T.on!==false)&&playing&&t>=c.a&&t<c.b;if(!inside){if(!el.paused)el.pause();continue}try{el.volume=Math.max(0,Math.min(1,xFade(c,t)))}catch(_){}const want=(c.in||0)+(t-c.a);if(force||Math.abs(el.currentTime-want)>.3)el.currentTime=want;if(el.paused)el.play().catch(()=>{})}continue}if(T.type!=='video')continue;for(const c of T.clips){const el=c.el;if(!el)continue;const inside=T.on!==false&&t>=c.a&&t<c.b,want=(c.in||0)+(t-c.a);if(!inside){if(!el.paused)el.pause();continue}if(playing){if(force||Math.abs(el.currentTime-want)>.3)el.currentTime=want;if(el.paused)el.play().catch(()=>{})}else{if(!el.paused)el.pause();if(force||Math.abs(el.currentTime-want)>.05){el.onseeked=()=>render(t);el.currentTime=want}}}}}
+function xSync(force){for(const T of P.xtr||[]){if(T.type==='music'){for(const c of T.clips){const el=c.el;if(!el)continue;const inside=(window._solo&&window._solo.filt?window._solo.set.has(c):T.on!==false)&&playing&&t>=c.a&&t<c.b;if(!inside){if(!el.paused)el.pause();continue}if(ac&&!el._g){try{el._src=ac.createMediaElementSource(el);el._eq=mkEq(ac);el._g=ac.createGain();el._src.connect(el._eq.in);el._eq.out.connect(el._g);el._g.connect(mix)}catch(_){}}if(el._g){el.volume=1;el._g.gain.setTargetAtTime(Math.max(0,xFade(c,t)),ac.currentTime,force?0:.03);el._eq.set(c.eq,!force)}else{try{el.volume=Math.max(0,Math.min(1,xFade(c,t)))}catch(_){}}const want=(c.in||0)+(t-c.a);if(force||Math.abs(el.currentTime-want)>.3)el.currentTime=want;if(el.paused)el.play().catch(()=>{})}continue}if(T.type!=='video')continue;for(const c of T.clips){const el=c.el;if(!el)continue;const inside=T.on!==false&&t>=c.a&&t<c.b,want=(c.in||0)+(t-c.a);if(!inside){if(!el.paused)el.pause();continue}if(playing){if(force||Math.abs(el.currentTime-want)>.3)el.currentTime=want;if(el.paused)el.play().catch(()=>{})}else{if(!el.paused)el.pause();if(force||Math.abs(el.currentTime-want)>.05){el.onseeked=()=>render(t);el.currentTime=want}}}}}
 const OVO=k=>k==='hook'?P.hs:k==='foot'?P.fs:P.logo;
 function txObj(k,id,ci){if(['hook','foot','logo'].includes(k))return clips(OVO(k))[ci];if(k==='tsub')return (P.tsubs||[])[ci];if(k==='sub'){const sc=P.scenes.find(x=>x.id===id);return sc&&sc.bg.subs&&sc.bg.subs[ci]}if(k==='xt'){const T=P.xtr.find(x=>x.id===id);return T&&(T.type==='sub'||T.type==='title')?T.clips[ci]:null}return null}
 const txLen=o=>Math.max(.01,(o.b==null?oEnd():o.b)-o.a);
@@ -558,11 +562,12 @@ function render(tt){HB={};const VT=vTot();let r=at(tt);if(r&&!r.pv&&tt>=VT-1e-6&
 
 /* ---------- audio ---------- */
 let ac=null,mix=null,bg=null,og=null,dest=null;
-function graph(){try{if(!ac){ac=new AudioContext();mix=ac.createGain();dest=ac.createMediaStreamDestination();mix.connect(ac.destination);mix.connect(dest);bg=ac.createGain();og=ac.createGain();bg.connect(mix);og.connect(mix)}
+function graph(){try{if(!ac){ac=new AudioContext();mix=ac.createGain();dest=ac.createMediaStreamDestination();mix.connect(ac.destination);mix.connect(dest);bg=ac.createGain();og=ac.createGain();window._vEq=mkEq(ac);window._mEq=mkEq(ac);bg.connect(_mEq.in);_mEq.out.connect(mix);og.connect(_vEq.in);_vEq.out.connect(mix)}
  for(const s of P.scenes){const v=s.bg.el;if(s.bg.type==='video'&&v&&!v._src){v.muted=false;v._src=ac.createMediaElementSource(v);v._src.connect(og)}}
  if(P.bgm&&!P.bgm.el._src){P.bgm.el._src=ac.createMediaElementSource(P.bgm.el);P.bgm.el._src.connect(bg)}
  levels(true);ac.resume();return dest}catch(e){return null}}
 function levels(now){if(!ac)return;const r=at(t),T=total(),k=P.duck&&r&&r.s.bg.type==='video'&&!P.vmute?.25:1,SO=window._solo&&window._solo.filt?window._solo:null,v=(P.mmute&&!SO?0:P.vol)*(SO?1:k)*envAt(t)*mFadeAt(t)*Math.max(0,Math.min(1,T-t))*(SO?(SO.set.has(MS().find(q=>t>=q.a&&t<q.a+q.len))?1:0):1);let sv=1;if(r){const s=r.s,fi=s.fi||0,fo=s.fo||0,env=Math.max(0,Math.min(1,fi?r.lt/fi:1,fo?(s.dur-r.lt)/fo:1));sv=(s.volOn===false||s.rev?0:(s.vol??1))*(s.norm&&s.bg.pmax?Math.min(4,.95/s.bg.pmax):1)*env}const SF=window._solo&&window._solo.filt?window._solo:null,ov=SF?(r&&SF.set.has(r.s)?P.ov*sv:0):P.vmute?0:P.ov*sv;
+ try{if(window._vEq)_vEq.set(r&&r.s.eq,!now);if(window._mEq){const sg=MS().find(q=>t>=q.a&&t<q.a+q.len);_mEq.set(sg&&sg.eq,!now)}}catch(_){}
  if(now){bg.gain.value=v;og.gain.value=ov}else{bg.gain.setTargetAtTime(v,ac.currentTime,.12);og.gain.setTargetAtTime(ov,ac.currentTime,.05)}}
 
 /* ---------- playback ---------- */
@@ -1126,7 +1131,7 @@ function adjOne(z){if(!z)return null;if(z.k==='video'||z.k==='tr'){const sc=P.sc
  return{k:'none',nm:'',why:'이 클립은 조절할 항목이 없어요.'}}
 function adjTgt(){if(selC&&selC.k==='multi'){const L=selC.items.map(adjOne).filter(g=>g&&g.k!=='none');if(!L.length)return{k:'none',nm:'',why:'고른 클립들에 함께 조절할 항목이 없어요.'};const ks=new Set(L.map(g=>g.k));return{k:'multi',items:L,kinds:ks,nm:`${L.length}개 클립 함께 조절`,o:L[0].o,first:L[0]}}
  if(selC)return adjOne(selC);const s=adjT();return s?{k:'v',o:s}:null}
-const AROWS={aVolOn:'vm',aNorm:'v',aSpd:'v',aPitch:'v',aFi:'vmt',aFo:'vmt',aRev:'v'};
+const AROWS={aVolOn:'vm',aSpd:'v',aPitch:'v',aFi:'vmt',aFo:'vmt',aEqP:'vm',aEqL:'vm',aEqM:'vm',aEqH:'vm'};
 function adjMusicFill(g){const o=g.o,isT=g.k==='t';$('#adjName').textContent=g.nm;if(!isT){$('#aVolOn').checked=o.volOn!==false;$('#aVol').value=Math.round((o.vol??1)*100);$('#pVol').textContent=Math.round((o.vol??1)*100)+'%'}$('#aFi').max=10;$('#aFo').max=10;$('#aFi').value=o.fi||0;$('#aFo').value=o.fo||0;
  $('#pFi').textContent=(o.fi||0).toFixed(2)+' 초';$('#pFo').textContent=(o.fo||0).toFixed(2)+' 초';$$('#adj input[type=range]').forEach(fillR)}
 window.adjFill=function(){const g=adjTgt(),note=$('#adjNote')||(()=>{const n=document.createElement('p');n.id='adjNote';n.className='adjnote';$('#adjG').after(n);return n})();
@@ -1142,6 +1147,19 @@ window.adjFill=function(){const g=adjTgt(),note=$('#adjNote')||(()=>{const n=doc
  if(s.volOn===false)fx.push(['volOn','소리 끔']);else if((s.vol??1)!==1)fx.push(['vol',`볼륨 ${pv.vol(s)}`]);if(s.norm)fx.push(['norm','정상화']);if(SP(s)!==1)fx.push(['spd',`속도 ${pv.spd(s)}`]);if(s.pitch)fx.push(['pitch','원음 유지']);
  if(s.fi)fx.push(['fi',`페이드 인 ${pv.fi(s)}`]);if(s.fo)fx.push(['fo',`페이드 아웃 ${pv.fo(s)}`]);if(s.rev)fx.push(['rev','거꾸로']);
  $('#adjF').innerHTML=fx.length?fx.map(([k,n])=>`<div class="fxr"><span>${esc(n)}</span><button data-fx="${k}">빼기</button></div>`).join(''):'<p style="color:#8c92a0;margin:8px 0">이 조각에 적용된 효과가 없어요.</p>'};
+
+/* ---- 이퀄라이저 ---- */
+const eqFlat=e=>!e||(!e.lo&&!e.mid&&!e.hi);
+function mkEq(cx,e){const lo=cx.createBiquadFilter(),mid=cx.createBiquadFilter(),hi=cx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=120;mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.9;hi.type='highshelf';hi.frequency.value=6000;lo.connect(mid);mid.connect(hi);
+ const o={in:lo,out:hi,set(q,soft){q=q||{};for(const [f,v] of [[lo,q.lo||0],[mid,q.mid||0],[hi,q.hi||0]]){if(soft&&cx.currentTime!=null&&f.gain.setTargetAtTime&&!(cx instanceof (window.OfflineAudioContext||Object))){if(Math.abs(f.gain.value-v)>.01)f.gain.setTargetAtTime(v,cx.currentTime,.05)}else f.gain.value=v}}};o.set(e);return o}
+window.mkEq=mkEq;
+function eqTargets(){const g=adjTgt();if(!g||g.k==='none')return[];return (g.k==='multi'?g.items:[g]).filter(it=>it.k==='v'||it.k==='m')}
+function eqFill(){const L=eqTargets();if(!L.length)return;const e=L[0].o.eq||{},v={lo:e.lo||0,mid:e.mid||0,hi:e.hi||0};$('#aEqL').value=v.lo;$('#aEqM').value=v.mid;$('#aEqH').value=v.hi;const f=x=>(x>0?'+':'')+x+' dB';$('#pEqL').textContent=f(v.lo);$('#pEqM').textContent=f(v.mid);$('#pEqH').textContent=f(v.hi);
+ const key=[v.lo,v.mid,v.hi].join(',');const sel=$('#aEqP');sel.value=[...sel.options].some(o=>o.value===key)?key:'';['#aEqL','#aEqM','#aEqH'].forEach(q=>fillR($(q)))}
+function eqApply(fn){const L=eqTargets();if(!L.length)return;adjSnap();for(const it of L){const e={lo:0,mid:0,hi:0,...(it.o.eq||{})};fn(e);it.o.eq=eqFlat(e)?undefined:e}save();levels(true);try{xSync(false)}catch(_){}eqFill()}
+[['#aEqL','lo'],['#aEqM','mid'],['#aEqH','hi']].forEach(([id,k])=>{$(id).addEventListener('input',e=>eqApply(q=>{q[k]=+e.target.value}))});
+$('#aEqP').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const [a,b,c]=v.split(',').map(Number);eqApply(q=>{q.lo=a;q.mid=b;q.hi=c})});
+{const _af=window.adjFill;window.adjFill=function(){_af();try{eqFill()}catch(_){}}}
 function adjDone(s,re){save();if(re)renderTL();else{scheduleTL()}levels(true);if(!playing)render(t);adjFill()}
 function adjPos(){}
 addEventListener('scroll',adjPos,{passive:true});addEventListener('resize',adjPos);
@@ -1662,7 +1680,7 @@ async function fastExport(w,h){
  const dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
  {let S=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el&&!sc.rev&&sc.volOn!==false&&!P.vmute){const ab=await dec(el.src);if(ab){const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);const g=oc.createGain(),base=(P.ov??1)*(sc.vol??1)*(sc.norm&&sc.bg.pmax?Math.min(4,.95/sc.bg.pmax):1),fi=Math.min(sc.fi||0,sc.dur),fo=Math.min(sc.fo||0,sc.dur);
    g.gain.setValueAtTime(fi?0:base,S);if(fi)g.gain.linearRampToValueAtTime(base,S+fi);if(fo){g.gain.setValueAtTime(base,Math.max(S+fi,S+sc.dur-fo));g.gain.linearRampToValueAtTime(0,S+sc.dur)}
-   src.connect(g).connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}}
+   if(!eqFlat(sc.eq)){const q=mkEq(oc,sc.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(S,sc.in||0,sc.dur*SP(sc))}}S+=sc.dur}}
  {const I=audItems().filter(it=>!(P.mmute&&P.bgm&&it.src===P.bgm.el.src&&MS().length));await mixItems(oc,I,0,T,dec,x=>Math.max(0,Math.min(1,T-x)))}
  if(cancelled)return 'cancel';const mixd=await oc.startRendering();if(cancelled)return 'cancel';
  /* encoders */
@@ -1787,9 +1805,9 @@ async function mp3Encode(chs,sr,kbps,prog,stop){
 function wavEncode(chs,sr){const n=chs[0].length,nc=chs.length,b=new ArrayBuffer(44+n*nc*2),v=new DataView(b);let o=0;const S=x=>{for(const c of x)v.setUint8(o++,c.charCodeAt(0))},U32=x=>{v.setUint32(o,x,true);o+=4},U16=x=>{v.setUint16(o,x,true);o+=2};
  S('RIFF');U32(36+n*nc*2);S('WAVE');S('fmt ');U32(16);U16(1);U16(nc);U32(sr);U32(sr*nc*2);U16(nc*2);U16(16);S('data');U32(n*nc*2);
  for(let i=0;i<n;i++)for(let c=0;c<nc;c++){const x=Math.max(-1,Math.min(1,chs[c][i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}return new Blob([b],{type:'audio/wav'})}
-function audItems(){const I=[];if(P.bgm&&P.bgm.el)for(const b of MS())I.push({src:P.bgm.el.src,a:b.a,in:b.in||0,len:b.len,val:x=>(P.vol??1)*envAt(x)*mFade(b,Math.min(x,b.a+b.len-1e-4))});
- for(const T of P.xtr||[])if(T.type==='music'&&T.on!==false)for(const q of T.clips)if(q.src&&q.b>q.a)I.push({src:q.src,a:q.a,in:q.in||0,len:q.b-q.a,val:x=>xFade(q,Math.min(x,q.b-1e-4))});return I}
-async function mixItems(oc,I,A,B,dec,endF){for(const it of I){const a=it.a,len=Math.min(it.len,B-a);if(len<=0)continue;const ab=await dec(it.src);if(!ab)continue;const src=oc.createBufferSource();src.buffer=ab;const g=oc.createGain(),v=x=>it.val(x)*(endF?endF(x):1);g.gain.setValueAtTime(v(a),a-A);for(let x=a+.05;x<a+len;x+=.05)g.gain.linearRampToValueAtTime(v(x),x-A);g.gain.linearRampToValueAtTime(v(a+len),a+len-A);src.connect(g).connect(oc.destination);src.start(a-A,it.in,len)}}
+function audItems(){const I=[];if(P.bgm&&P.bgm.el)for(const b of MS())I.push({src:P.bgm.el.src,eq:b.eq,a:b.a,in:b.in||0,len:b.len,val:x=>(P.vol??1)*envAt(x)*mFade(b,Math.min(x,b.a+b.len-1e-4))});
+ for(const T of P.xtr||[])if(T.type==='music'&&T.on!==false)for(const q of T.clips)if(q.src&&q.b>q.a)I.push({src:q.src,eq:q.eq,a:q.a,in:q.in||0,len:q.b-q.a,val:x=>xFade(q,Math.min(x,q.b-1e-4))});return I}
+async function mixItems(oc,I,A,B,dec,endF){for(const it of I){const a=it.a,len=Math.min(it.len,B-a);if(len<=0)continue;const ab=await dec(it.src);if(!ab)continue;const src=oc.createBufferSource();src.buffer=ab;const g=oc.createGain(),v=x=>it.val(x)*(endF?endF(x):1);g.gain.setValueAtTime(v(a),a-A);for(let x=a+.05;x<a+len;x+=.05)g.gain.linearRampToValueAtTime(v(x),x-A);g.gain.linearRampToValueAtTime(v(a+len),a+len-A);if(!eqFlat(it.eq)){const q=mkEq(oc,it.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(a-A,it.in,len)}}
 async function renderMusic(){const I=audItems();if(!I.length)return null;const A=Math.min(...I.map(g=>g.a)),B=Math.max(...I.map(g=>g.a+g.len)),SR=48000;
  const oc=new OfflineAudioContext(2,Math.max(1,Math.ceil((B-A)*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
  await mixItems(oc,I,A,B,dec);const r=await oc.startRendering();return [r.getChannelData(0),r.getChannelData(1)]}

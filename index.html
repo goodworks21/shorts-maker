@@ -92,7 +92,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #adjwin #adjX{color:var(--mut)}
 #adjwin .fxr{border-color:var(--line)}#adjwin .fxr button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 
-#adjwin{flex:1.5 1 0!important;min-height:140px;padding-top:8px;overflow-y:scroll!important;scrollbar-width:auto!important;scrollbar-color:auto!important}#lcol #trwin{flex:1 1 0;min-height:110px}#adjwin::-webkit-scrollbar{width:10px}#adjwin::-webkit-scrollbar-track{background:transparent;margin:14px 0}#adjwin::-webkit-scrollbar-thumb{background:#4b5162;border-radius:6px;border:2px solid var(--pn);min-height:30px}#adjwin::-webkit-scrollbar-thumb:hover{background:#6b7284}#adjwin .adj{border-top:0;margin:0 -2px}#adjwin #adjName{display:block!important;margin-left:auto;font-size:11px;color:var(--mut);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#adjwin .adjnote{margin:10px 4px 4px;font-size:12px;line-height:18px;color:var(--mut)}</style>
+#trwin .trg,.trwin #trg{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px 6px!important}#adjwin{flex:1.5 1 0!important;min-height:140px;padding-top:8px;overflow-y:scroll!important;scrollbar-width:auto!important;scrollbar-color:auto!important}#lcol #trwin{flex:1 1 0;min-height:110px}#adjwin::-webkit-scrollbar{width:10px}#adjwin::-webkit-scrollbar-track{background:transparent;margin:14px 0}#adjwin::-webkit-scrollbar-thumb{background:#4b5162;border-radius:6px;border:2px solid var(--pn);min-height:30px}#adjwin::-webkit-scrollbar-thumb:hover{background:#6b7284}#adjwin .adj{border-top:0;margin:0 -2px}#adjwin #adjName{display:block!important;margin-left:auto;font-size:11px;color:var(--mut);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#adjwin .adjnote{margin:10px 4px 4px;font-size:12px;line-height:18px;color:var(--mut)}</style>
 <div class="lcol" id="lcol">
 <section class="trwin" id="trwin" aria-label="장면 전환">
     <div class="ltabs" role="tablist"><button class="lt on" data-lt="tr" role="tab">장면 전환</button><button class="lt" data-lt="tt" role="tab">피처링</button></div>
@@ -126,6 +126,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div class="ar"><label for="aFo">페이드 아웃:</label><input type="range" id="aFo" min="0" max="5" step="0.5" style="accent-color:#1e90ff"><span class="pill" id="pFo"></span></div>
       <div class="ar" hidden><label for="aRev">거꾸로:</label><span><input type="checkbox" id="aRev"></span><span></span></div>
       <div class="ar"><label for="aEqP">이퀄라이저:</label><select id="aEqP" style="min-height:24px;height:24px;padding:0 6px;font-size:12px"><option value="">직접 조절</option><option value="0,0,0,0,0,0,0,0,0,0">기본 (평탄)</option><option value="-6,-5,-3,-1,1,3,4,4,2,0">목소리 또렷하게</option><option value="-4,-3,-2,-3,-1,1,2,2,1,0">울림·웅웅거림 줄이기</option><option value="6,6,5,3,1,0,0,0,0,0">저음 강조</option><option value="0,0,0,0,0,1,3,5,6,6">고음 강조</option><option value="2,2,1,0,0,-1,-2,-3,-4,-4">부드럽게</option><option value="-12,-12,-10,-4,3,6,4,-4,-10,-12">전화·라디오</option></select><button class="pill" type="button" id="aEqR" title="모두 0으로" style="cursor:pointer;background:none">초기화</button></div>
+      <div class="ar"><label for="aEqS">내 설정:</label><span style="display:flex;gap:4px;min-width:0"><button class="pill" type="button" id="aEqS" title="지금 이퀄라이저 값을 이름 붙여 저장 (5개까지)" style="cursor:pointer;background:none;padding:0 8px">＋ 지금 값 저장</button><button class="pill" type="button" id="aEqD" hidden title="고른 내 설정을 목록에서 지워요" style="cursor:pointer;background:none;padding:0 8px">삭제</button></span><span></span></div>
+      <div class="ar" id="aEqF" hidden style="grid-template-columns:minmax(0,1fr) auto auto"><input id="aEqN" maxlength="20" placeholder="설정 이름" style="min-height:24px;height:24px;padding:0 8px;font-size:12px;min-width:0"><select id="aEqW" hidden style="min-height:24px;height:24px;font-size:12px;padding:0 4px;max-width:110px" title="5개가 다 차서 바꿀 설정을 골라요"></select><span style="display:flex;gap:4px"><button class="pill" type="button" id="aEqOk" style="cursor:pointer;background:#1e90ff;color:#fff;border-color:#1e90ff;padding:0 8px">저장</button><button class="pill" type="button" id="aEqX" style="cursor:pointer;background:none;padding:0 6px">취소</button></span></div>
       <div class="ar eqar"><div class="eqg" id="aEq"><label class="eqb"><span class="eqv" data-bv="0">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="0" aria-label="31Hz"><span class="eqf">31</span></label><label class="eqb"><span class="eqv" data-bv="1">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="1" aria-label="62Hz"><span class="eqf">62</span></label><label class="eqb"><span class="eqv" data-bv="2">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="2" aria-label="125Hz"><span class="eqf">125</span></label><label class="eqb"><span class="eqv" data-bv="3">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="3" aria-label="250Hz"><span class="eqf">250</span></label><label class="eqb"><span class="eqv" data-bv="4">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="4" aria-label="500Hz"><span class="eqf">500</span></label><label class="eqb"><span class="eqv" data-bv="5">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="5" aria-label="1kHz"><span class="eqf">1k</span></label><label class="eqb"><span class="eqv" data-bv="6">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="6" aria-label="2kHz"><span class="eqf">2k</span></label><label class="eqb"><span class="eqv" data-bv="7">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="7" aria-label="4kHz"><span class="eqf">4k</span></label><label class="eqb"><span class="eqv" data-bv="8">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="8" aria-label="8kHz"><span class="eqf">8k</span></label><label class="eqb"><span class="eqv" data-bv="9">0</span><input type="range" min="-12" max="12" step="1" value="0" data-band="9" aria-label="16kHz"><span class="eqf">16k</span></label></div></div>
     </div>
     <div id="adjF" hidden></div>
@@ -528,13 +530,19 @@ const LOGO=new Image();LOGO.onload=()=>redraw();LOGO.src='data:image/png;base64,
 function drawLogo(){if(!P.logo.on||!LOGO.naturalWidth)return;const W=cv.width,H=cv.height,w=Math.min(W,H)*(P.logo.w||46)/100*(W>H?1.25:1),h=w*LOGO.naturalHeight/LOGO.naturalWidth,p=w*.045,cy=H*P.logo.y/100;
  HB.logo={cy,h,w};ctx.save();ctx.drawImage(LOGO,W/2-w/2,cy-h/2,w,h);ctx.restore()}
 const BA=document.createElement('canvas'),BB=document.createElement('canvas'),TMP=document.createElement('canvas'),tmx=TMP.getContext('2d');
-const TRS=[['xfade','크로스페이드'],['zoomin','확대'],['fade','디졸브'],['dip','검정 페이드']];const DSM=Array.from({length:48*86},(_,i)=>{let x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)});
+const TRS=[['xfade','크로스페이드'],['zoomin','확대'],['fade','디졸브'],['dip','검정 페이드'],['page','책장 넘기기'],['rotate','회전하기']];const DSM=Array.from({length:48*86},(_,i)=>{let x=Math.sin(i*12.9898+78.233)*43758.5453;return x-Math.floor(x)});
 function comp(c,A,B,p,k,W,H){p=Math.max(0,Math.min(1,p));const e=p<.5?2*p*p:1-(-2*p+2)**2/2;c.save();c.globalAlpha=1;
  switch(k){
  case 'xfade':c.fillStyle='#000';c.fillRect(0,0,W,H);c.globalAlpha=1-e;c.drawImage(A,0,0,W,H);c.globalAlpha=e;c.globalCompositeOperation='lighter';c.drawImage(B,0,0,W,H);break;
  case 'fade':{c.drawImage(A,0,0,W,H);const nx=48,ny=Math.round(48*H/W),cw=W/nx,ch=H/ny,sx=B.width/nx,sy=B.height/ny;for(let yy=0;yy<ny;yy++)for(let xx=0;xx<nx;xx++){if(DSM[(yy*nx+xx)%DSM.length]<p)c.drawImage(B,xx*sx,yy*sy,sx,sy,xx*cw,yy*ch,cw+.6,ch+.6)}break}
  case 'zoomin':{c.fillStyle='#000';c.fillRect(0,0,W,H);const za=1+e*.8;c.globalAlpha=1-e;c.drawImage(A,W/2-W*za/2,H/2-H*za/2,W*za,H*za);const zb=1.25-.25*e;c.globalAlpha=e;c.drawImage(B,W/2-W*zb/2,H/2-H*zb/2,W*zb,H*zb);break}
  case 'dip':c.fillStyle='#000';c.fillRect(0,0,W,H);if(p<.5){c.globalAlpha=1-p*2;c.drawImage(A,0,0,W,H)}else{c.globalAlpha=p*2-1;c.drawImage(B,0,0,W,H)}break;
+ case 'page':{c.drawImage(B,0,0,W,H);const f=W*(1-e),w2=W-f;c.save();c.beginPath();c.rect(0,0,f,H);c.clip();c.drawImage(A,0,0,W,H);c.restore();
+  {const sw=Math.min(w2,W*.15);if(sw>0){const g=c.createLinearGradient(f,0,f+sw,0);g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(f,0,sw,H)}}
+  const bx=Math.max(0,f-w2),bw=f-bx;if(bw>.5){c.save();c.beginPath();c.rect(bx,0,bw,H);c.clip();c.translate(2*f,0);c.scale(-1,1);c.drawImage(A,0,0,W,H);c.restore();c.fillStyle='rgba(245,240,230,.8)';c.fillRect(bx,0,bw,H);
+   const g2=c.createLinearGradient(bx,0,f,0);g2.addColorStop(0,'rgba(0,0,0,.28)');g2.addColorStop(.85,'rgba(0,0,0,0)');g2.addColorStop(1,'rgba(0,0,0,.2)');c.fillStyle=g2;c.fillRect(bx,0,bw,H)}break}
+ case 'rotate':{c.fillStyle='#000';c.fillRect(0,0,W,H);const dr=(img,ang,sc,al)=>{c.save();c.globalAlpha=al;c.translate(W/2,H/2);c.rotate(ang);c.scale(sc,sc);c.drawImage(img,-W/2,-H/2,W,H);c.restore()};
+  if(e<.5){const q=e*2;dr(A,q*Math.PI,1-q*.75,1-q*.4)}else{const q=(e-.5)*2;dr(B,-(1-q)*Math.PI,.25+.75*q,.6+.4*q)}break}
  case 'slide':c.drawImage(A,-W*e,0,W,H);c.drawImage(B,W*(1-e),0,W,H);break;
  case 'wipe':{c.drawImage(A,0,0,W,H);const sk=H*.35,x=-sk+(W+sk*2)*e;c.beginPath();c.moveTo(0,0);c.lineTo(x+sk,0);c.lineTo(x-sk,H);c.lineTo(0,H);c.closePath();c.clip();c.drawImage(B,0,0,W,H);break}
  case 'glitch':{const src=p<.5?A:B,n=14,bh=H/n,amp=(1-Math.abs(p-.5)*2)*W*.18;let sd=Math.floor(p*24)*7919+13;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
@@ -1161,7 +1169,7 @@ function adjOne(z){if(!z)return null;if(z.k==='video'||z.k==='tr'){const sc=P.sc
  return{k:'none',nm:'',why:'이 클립은 조절할 항목이 없어요.'}}
 function adjTgt(){if(selC&&selC.k==='multi'){const L=selC.items.map(adjOne).filter(g=>g&&g.k!=='none');if(!L.length)return{k:'none',nm:'',why:'고른 클립들에 함께 조절할 항목이 없어요.'};const ks=new Set(L.map(g=>g.k));return{k:'multi',items:L,kinds:ks,nm:`${L.length}개 클립 함께 조절`,o:L[0].o,first:L[0]}}
  if(selC)return adjOne(selC);const s=adjT();return s?{k:'v',o:s}:null}
-const AROWS={aVolOn:'vm',aSpd:'v',aPitch:'v',aFi:'vmt',aFo:'vmt',aEqP:'vm',aEq:'vm'};
+const AROWS={aVolOn:'vm',aSpd:'v',aPitch:'v',aFi:'vmt',aFo:'vmt',aEqP:'vm',aEqS:'vm',aEq:'vm'};
 function adjMusicFill(g){const o=g.o,isT=g.k==='t';$('#adjName').textContent=g.nm;if(!isT){$('#aVolOn').checked=o.volOn!==false;$('#aVol').value=Math.round((o.vol??1)*100);$('#pVol').textContent=Math.round((o.vol??1)*100)+'%'}$('#aFi').max=10;$('#aFo').max=10;$('#aFi').value=o.fi||0;$('#aFo').value=o.fo||0;
  $('#pFi').textContent=(o.fi||0).toFixed(2)+' 초';$('#pFo').textContent=(o.fo||0).toFixed(2)+' 초';$$('#adj input[type=range]').forEach(fillR)}
 window.adjFill=function(){const g=adjTgt(),note=$('#adjNote')||(()=>{const n=document.createElement('p');n.id='adjNote';n.className='adjnote';$('#adjG').after(n);return n})();
@@ -1187,12 +1195,26 @@ function mkEq(cx,e){const fs=EQF.map((f,k)=>{const q=cx.createBiquadFilter();q.t
 window.mkEq=mkEq;
 function eqTargets(){const g=adjTgt();if(!g||g.k==='none')return[];return (g.k==='multi'?g.items:[g]).filter(it=>it.k==='v'||it.k==='m')}
 function eqFill(){const L=eqTargets();if(!L.length)return;const a=eqArr(L[0].o.eq)||Array(10).fill(0);$$('#aEq input').forEach((el,k)=>{el.value=a[k]||0;el.style.setProperty('--p',((+el.value+12)/24*100)+'%');const v=$(`[data-bv="${k}"]`);v.textContent=(a[k]>0?'+':'')+(a[k]||0);v.classList.toggle('nz',!!a[k])});
- const key=a.map(v=>v||0).join(',');const sel=$('#aEqP');sel.value=[...sel.options].some(o=>o.value===key)?key:''}
+ const key=a.map(v=>v||0).join(',');const sel=$('#aEqP');sel.value=[...sel.options].some(o=>o.value===key)?key:'';if(window.eqUBtn)eqUBtn()}
 function eqApply(fn){const L=eqTargets();if(!L.length)return;adjSnap();for(const it of L){const a=(eqArr(it.o.eq)||Array(10).fill(0)).slice();fn(a);it.o.eq=a.every(v=>!v)?undefined:a}save();levels(true);try{xSync(false)}catch(_){}eqFill()}
 $('#aEq').addEventListener('input',e=>{const el=e.target.closest('[data-band]');if(!el)return;const k=+el.dataset.band;eqApply(a=>{a[k]=+el.value})});
 $('#aEq').addEventListener('dblclick',e=>{const el=e.target.closest('.eqb');if(!el)return;const k=+el.querySelector('input').dataset.band;eqApply(a=>{a[k]=0})});
 $('#aEqP').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const n=v.split(',').map(Number);eqApply(a=>{for(let k=0;k<10;k++)a[k]=n[k]||0})});
 $('#aEqR').addEventListener('click',()=>eqApply(a=>a.fill(0)));
+/* 내 이퀄라이저 설정 (5개까지) */
+let EQU=[];try{EQU=JSON.parse(localStorage.getItem('shorts-equ')||'[]')||[]}catch(_){EQU=[]}
+const eqUSave=()=>{try{localStorage.setItem('shorts-equ',JSON.stringify(EQU))}catch(_){}};
+function eqUOpts(){const sel=$('#aEqP');sel.querySelector('optgroup[data-u]')?.remove();if(EQU.length){const g=document.createElement('optgroup');g.label='내 설정';g.dataset.u='1';EQU.forEach((q,k)=>{const o=document.createElement('option');o.value=q.v.join(',');o.textContent='★ '+q.n;o.dataset.u=k;g.appendChild(o)});sel.appendChild(g)}eqUBtn()}
+window.eqUBtn=eqUBtn;function eqUBtn(){const o=$('#aEqP').selectedOptions[0];$('#aEqD').hidden=!(o&&o.dataset.u!=null)}
+$('#aEqP').addEventListener('change',eqUBtn);
+$('#aEqS').addEventListener('click',()=>{if(!eqTargets().length)return;const F=$('#aEqF');if(!F.hidden){F.hidden=true;return}const full=EQU.length>=5,W=$('#aEqW');W.hidden=!full;W.innerHTML=full?EQU.map((q,k)=>`<option value="${k}">바꿀 것: ${esc(q.n)}</option>`).join(''):'';$('#aEqN').value=full?'':`내 설정 ${EQU.length+1}`;F.hidden=false;setTimeout(()=>{$('#aEqN').focus();$('#aEqN').select()},0)});
+$('#aEqX').addEventListener('click',()=>{$('#aEqF').hidden=true});
+const eqUDo=()=>{const L=eqTargets();if(!L.length)return;const n=$('#aEqN').value.trim().slice(0,20);if(!n){$('#aEqN').focus();return}const a=(eqArr(L[0].o.eq)||Array(10).fill(0)).map(v=>v||0),it={n,v:a};
+ if(EQU.length>=5)EQU[+$('#aEqW').value||0]=it;else EQU.push(it);eqUSave();eqUOpts();$('#aEqP').value=a.join(',');eqUBtn();$('#aEqF').hidden=true;cutMsg(`이퀄라이저 설정 '${n}'을(를) 저장했어요. 목록의 '내 설정'에서 고를 수 있어요.`)};
+$('#aEqOk').addEventListener('click',eqUDo);$('#aEqN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();eqUDo()}else if(e.key==='Escape')$('#aEqF').hidden=true;e.stopPropagation()});
+$('#aEqD').addEventListener('click',()=>{const o=$('#aEqP').selectedOptions[0];if(!o||o.dataset.u==null)return;const D=$('#aEqD');if(!D._arm){D._arm=1;D.textContent='한 번 더 누르면 삭제';clearTimeout(D._t);D._t=setTimeout(()=>{D._arm=0;D.textContent='삭제'},3000);return}D._arm=0;D.textContent='삭제';const k=+o.dataset.u,n=EQU[k]&&EQU[k].n;EQU.splice(k,1);eqUSave();eqUOpts();eqFill();cutMsg(`'${n}' 설정을 지웠어요.`)});
+eqUOpts();
+
 {const _af=window.adjFill;window.adjFill=function(){_af();try{eqFill()}catch(_){}}}
 function adjDone(s,re){save();if(re)renderTL();else{scheduleTL()}levels(true);if(!playing)render(t);adjFill()}
 function adjPos(){}

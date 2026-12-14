@@ -314,7 +314,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
 .edt{margin:0 max(2vw,12px) 40px;background:#16181e;color:#d9dce6;border-radius:14px;overflow:hidden;user-select:none;-webkit-user-select:none}
 .tbar{display:flex;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid #262a33;flex-wrap:wrap}
 .ib{width:38px;height:38px;border:0;border-radius:8px;background:none;color:#c9cdd8;display:grid;place-items:center;cursor:pointer;flex:none}
-.ib:hover:not(:disabled){background:#262a33}.ib.on{background:#3d7bff!important;color:#fff}.pen .c-music,.pen .c-xmusic,.pen .c-music canvas,.pen .c-xmusic canvas,.pen .c-video,.pen .c-video canvas{cursor:crosshair!important}#penTip{position:fixed;z-index:60;pointer-events:none;background:#111;color:#fff;font:12px/18px ui-monospace,monospace;padding:1px 6px;border-radius:6px;display:none;white-space:nowrap}.ib:disabled{opacity:.3;cursor:default}
+.ib:hover:not(:disabled){background:#262a33}.ib.on{background:#3d7bff!important;color:#fff}.pen .c-music,.pen .c-xmusic,.pen .c-music canvas,.pen .c-xmusic canvas,.pen .c-video,.pen .c-video canvas{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l1.5-5L16 4.5l3.5 3.5L8 19.5z' fill='%23fff' stroke='%23000' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M14 6.5l3.5 3.5' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M3 21l1.5-5 3.5 3.5z' fill='%23333'/%3E%3C/svg%3E") 3 21,crosshair!important}.pen.pensel .c-music,.pen.pensel .c-xmusic,.pen.pensel .c-music canvas,.pen.pensel .c-xmusic canvas,.pen.pensel .c-video,.pen.pensel .c-video canvas{cursor:grab!important}.pen.pengrab,.pen.pengrab *,.pen.pensel.pengrab .c-music,.pen.pensel.pengrab .c-xmusic,.pen.pensel.pengrab .c-music canvas,.pen.pensel.pengrab .c-xmusic canvas,.pen.pensel.pengrab .c-video,.pen.pensel.pengrab .c-video canvas{cursor:grabbing!important}#penTip{position:fixed;z-index:60;pointer-events:none;background:#111;color:#fff;font:12px/18px ui-monospace,monospace;padding:1px 6px;border-radius:6px;display:none;white-space:nowrap}.ib:disabled{opacity:.3;cursor:default}
 .ib svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sep{width:1px;height:22px;background:#2c303a;margin:0 6px}
 #tTime{font:500 14px/20px ui-monospace,Menlo,monospace;color:#9aa0ad;margin-left:6px;white-space:nowrap}
@@ -1284,7 +1284,7 @@ $('#subAdd').onclick=()=>{if(subSel()){setSel([]);subShown=false;const ta=$('#su
 
 /* ---- 연필: 음악 클립 위에서 볼륨 점 찍기 ---- */
 {window.penOn=false;const tip=document.createElement('div');tip.id='penTip';document.body.appendChild(tip);let pd=null,lastP={p:null,t:0};
- const penSet=on=>{window.penOn=on;$('#tPen').classList.toggle('on',on);inner.classList.toggle('pen',on);renderHeads();renderTL();if(on)cutMsg('연필: 음악 위를 눌러 볼륨 점을 찍고, 점을 위아래·좌우로 끌어 조절하세요. 점을 두 번 누르면 지워져요. 다시 연필을 누르면 끝나요.')};
+ const penSet=on=>{window.penOn=on;if(!on){window.penSel=null;inner.classList.remove('pensel','pengrab')}$('#tPen').classList.toggle('on',on);inner.classList.toggle('pen',on);renderHeads();renderTL();if(on)cutMsg('연필: 음악 위를 눌러 볼륨 점을 찍고, 점을 위아래·좌우로 끌어 조절하세요. 점을 두 번 누르면 지워져요. 다시 연필을 누르면 끝나요.')};
  $('#tPen').onclick=()=>penSet(!window.penOn);
  addEventListener('keydown',e=>{if(e.key&&e.key.toLowerCase()==='p'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){e.preventDefault();penSet(!window.penOn)}else if(e.key==='Escape'&&window.penOn)penSet(false)});
  const R_=3;
@@ -1298,20 +1298,20 @@ $('#subAdd').onclick=()=>{if(subSel()){setSel([]);subShown=false;const ta=$('#su
  const own=g=>{if(g.main){P.env=(P.env||[]).map(p=>({...p}));return P.env}g.obj.env=(g.obj.env||[]).map(p=>({...p}));return g.obj.env};
  window.penSel=null;const mq=document.createElement('div');mq.style.cssText='position:fixed;z-index:61;border:1px dashed #ffd166;background:rgba(255,209,102,.12);pointer-events:none;display:none';document.body.appendChild(mq);
  const tgtOf=g=>g.main?'main':g.obj;const selOf=g=>window.penSel&&window.penSel.tgt===tgtOf(g)?window.penSel.set:null;
- const ownSel=g=>{const old=g.main?(P.env||[]):(g.obj.env||[]),S=selOf(g),idx=S?old.map((p,k)=>S.has(p)?k:-1).filter(k=>k>=0):[];const E=own(g);if(S)window.penSel={tgt:tgtOf(g),set:new Set(idx.map(k=>E[k]))};return E};
- const selClear=()=>{if(window.penSel){window.penSel=null;drawVisible()}};
- const selDel=()=>{const S=window.penSel;if(!S||!S.set.size)return false;snap();const g=S.tgt==='main'?{main:true}:{main:false,obj:S.tgt},old=g.main?(P.env||[]):(g.obj.env||[]),idx=old.map((p,k)=>S.set.has(p)?k:-1).filter(k=>k>=0),E=own(g);for(let k=idx.length-1;k>=0;k--)E.splice(idx[k],1);window.penSel=null;drawVisible();levels(true);save();cutMsg(`볼륨 점 ${idx.length}개를 지웠어요.`);return true};
+ const ownSel=g=>{const old=g.main?(P.env||[]):(g.obj.env||[]),S=selOf(g),idx=S?old.map((p,k)=>S.has(p)?k:-1).filter(k=>k>=0):[];const E=own(g);if(S)window.penSel={tgt:tgtOf(g),mq:window.penSel&&window.penSel.mq,set:new Set(idx.map(k=>E[k]))};return E};
+ const selCls=()=>inner.classList.toggle('pensel',!!(window.penSel&&window.penSel.mq&&window.penSel.set.size));window.__selCls=selCls;const selClear=()=>{if(window.penSel){window.penSel=null;drawVisible()}selCls()};
+ const selDel=()=>{const S=window.penSel;if(!S||!S.set.size)return false;snap();const g=S.tgt==='main'?{main:true}:{main:false,obj:S.tgt},old=g.main?(P.env||[]):(g.obj.env||[]),idx=old.map((p,k)=>S.set.has(p)?k:-1).filter(k=>k>=0),E=own(g);for(let k=idx.length-1;k>=0;k--)E.splice(idx[k],1);window.penSel=null;selCls();drawVisible();levels(true);save();cutMsg(`볼륨 점 ${idx.length}개를 지웠어요.`);return true};
  addEventListener('keydown',e=>{if(!window.penOn||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;if((e.key==='Delete'||e.key==='Backspace')&&window.penSel&&window.penSel.set.size){e.preventDefault();e.stopImmediatePropagation();selDel()}else if(e.key==='Escape'&&window.penSel){e.stopImmediatePropagation();selClear()}},true);
  inner.addEventListener('pointerdown',e=>{if(!window.penOn||e.button>0)return;const el=tlEl(e.clientX,e.clientY)||e.target;if(el.closest('.fdi,.fdo,.hl,.hr'))return;const g=geo(el,e);if(!g)return;e.preventDefault();e.stopImmediatePropagation();pause();
   let p0=hit(g);const now=performance.now();try{inner.setPointerCapture(e.pointerId)}catch(_){}
   if(p0&&e.altKey){snap();const E=own(g),i=E.findIndex(p=>p.t===p0.t&&p.v===p0.v);if(i>=0)E.splice(i,1);lastP={p:null,t:0};window.penSel=null;tip.style.display='none';drawVisible();levels(true);save();return}
-  if(!p0){pd={g,pend:true,x0:e.clientX,y0:e.clientY};return}
+  if(!p0){if(window.penSel&&window.penSel.mq){selClear();pd={g,dead:true};return}pd={g,pend:true,x0:e.clientX,y0:e.clientY};return}
   const S=selOf(g);
-  if(S&&S.has(p0)&&S.size>1){snap();const k0=g.E().indexOf(p0),E=ownSel(g),p=E[k0];const S2=window.penSel.set;pd={g,group:true,p,orig:new Map([...S2].map(q=>[q,{t:q.t,v:q.v}])),x0:e.clientX,y0:e.clientY};tipShow(g,p,e);return}
-  const dbl=!!(lastP.p===p0&&now-lastP.t<450);snap();const k0=g.E().indexOf(p0),E=own(g),p=E[k0];window.penSel={tgt:tgtOf(g),set:new Set([p])};
+  if(S&&S.has(p0)&&S.size>1){inner.classList.add('pengrab');snap();const k0=g.E().indexOf(p0),E=ownSel(g),p=E[k0];const S2=window.penSel.set;pd={g,group:true,p,orig:new Map([...S2].map(q=>[q,{t:q.t,v:q.v}])),x0:e.clientX,y0:e.clientY};tipShow(g,p,e);return}
+  const dbl=!!(lastP.p===p0&&now-lastP.t<450);snap();const k0=g.E().indexOf(p0),E=own(g),p=E[k0];window.penSel={tgt:tgtOf(g),set:new Set([p])};selCls();
   lastP={p,t:now};pd={g,p,del:dbl};drawVisible();tipShow(g,p,e);levels(true)},true);
  inner.addEventListener('pointermove',e=>{if(!window.penOn)return;if(!pd){const el=tlEl(e.clientX,e.clientY)||e.target,g=el&&el.closest&&geo(el,e);tipShow(g,g&&hit(g),e);return}
-  e.stopImmediatePropagation();const g=pd.g;
+  e.stopImmediatePropagation();const g=pd.g;if(pd.dead)return;
   if(pd.pend||pd.mq){if(!pd.mq){if(Math.hypot(e.clientX-pd.x0,e.clientY-pd.y0)<5)return;pd.mq=true;pd.pend=false}
    const x1=Math.min(pd.x0,e.clientX),x2=Math.max(pd.x0,e.clientX),y1=Math.min(pd.y0,e.clientY),y2=Math.max(pd.y0,e.clientY);mq.style.display='block';Object.assign(mq.style,{left:x1+'px',top:y1+'px',width:(x2-x1)+'px',height:(y2-y1)+'px'});
    const L=x1-g.rc.left,Rr=x2-g.rc.left,T=y1-g.rc.top,B=y2-g.rc.top,sel=g.E().filter(p=>{const X=g.toX(p.t),Y=g.Y(p.v);return X>=L-4&&X<=Rr+4&&Y>=T-4&&Y<=B+4});window.penSel=sel.length?{tgt:tgtOf(g),set:new Set(sel)}:null;tip.style.display='block';tip.textContent=`점 ${sel.length}개 선택`;tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY-26)+'px';drawVisible();return}
@@ -1323,9 +1323,9 @@ $('#subAdd').onclick=()=>{if(subSel()){setSel([]);subShown=false;const ta=$('#su
   const E=g.main?P.env:g.obj.env,i=E.indexOf(pd.p);const mx=e.clientX-g.rc.left,my=e.clientY-g.rc.top;const lo=i>0?E[i-1].t+.01:-1e9,hi=i<E.length-1?E[i+1].t-.01:1e9,mn=g.toT(0),mxT=g.toT(g.rc.width);
   pd.p.t=+Math.max(lo,Math.min(hi,Math.max(mn,Math.min(mxT,g.toT(mx))))).toFixed(3);let v=g.vY(my);if(Math.abs(v-1)<.05)v=1;pd.p.v=+v.toFixed(3);lastP.t=pd.moved?0:lastP.t;if(Math.abs(mx-g.mx)>3||Math.abs(my-g.my)>3){pd.moved=true;pd.del=false}if(pd.moved)lastP={p:null,t:0};if(!pd.moved)return;
   drawVisible();tipShow(g,pd.p,e);levels(false);xSync&&xSync(false)},true);
- const up=e=>{if(!pd)return;const d=pd;pd=null;try{inner.releasePointerCapture(e.pointerId)}catch(_){}mq.style.display='none';
+ const up=e=>{if(!pd)return;const d=pd;pd=null;try{inner.releasePointerCapture(e.pointerId)}catch(_){}mq.style.display='none';inner.classList.remove('pengrab');if(d.dead)return;
   if(d.pend){const g=d.g;snap();const E=own(g),tt=g.toT(Math.max(0,Math.min(g.rc.width,g.mx)));let v=g.vY(g.my);if(Math.abs(v-1)<.05)v=1;const p={t:+tt.toFixed(3),v:+v.toFixed(3)};E.push(p);E.sort((a,b)=>a.t-b.t);window.penSel=null;lastP={p,t:performance.now()};drawVisible();levels(true);save();return}
-  if(d.mq){tip.style.display='none';const n=window.penSel?window.penSel.set.size:0;cutMsg(n?`볼륨 점 ${n}개를 골랐어요. 하나를 끌면 함께 움직이고, Delete를 누르면 함께 지워져요.`:'고른 점이 없어요.');return}
+  if(d.mq){tip.style.display='none';if(window.penSel)window.penSel.mq=true;selCls();const n=window.penSel?window.penSel.set.size:0;cutMsg(n?`볼륨 점 ${n}개를 골랐어요. 하나를 끌면 함께 움직이고, Delete를 누르면 함께 지워져요.`:'고른 점이 없어요.');return}
   if(d.group){tip.style.display='none';save();return}
   if(d.del){const E=d.g.main?P.env:d.g.obj.env,i=E.indexOf(d.p);if(i>=0)E.splice(i,1);lastP={p:null,t:0};window.penSel=null;tip.style.display='none';drawVisible();levels(true)}save();if($('#envDlg')&&!$('#envDlg').hidden&&window.envDraw)envDraw()};
  inner.addEventListener('pointerup',up,true);inner.addEventListener('pointercancel',up,true);

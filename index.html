@@ -1355,25 +1355,49 @@ $('#subAdd').onclick=()=>{if(subSel()){setSel([]);subShown=false;const ta=$('#su
   if(!quiet)snap();const iv=T.clips.map(q=>[q.a,q.b]),a=+fitPos(iv,c.len,pos).toFixed(3);const q={...c,a,b:+(a+c.len).toFixed(3)};delete q.main;delete q.seg;delete q.len;if(c.main){q.peaks=c.peaks;q.pmax=c.pmax;q.pps=c.pps}
   const au=new Audio(c.src);au.preload='auto';q.el=au;T.clips.push(q);T.clips.sort((x,y)=>x.a-y.a);if(quiet)return a;save();renderHeads();renderTL();try{xSync(true)}catch(_){}if(!(dst&&dst.main))cutMsg(`음악을 ${T.name} ${fmt(a)}에 붙여 넣었어요.`);return true}
  window.__musPaste=pasteAt;
- const infoOf=z=>{if(z.k==='music'){const g=MS()[z.ci];return g?{main:true,ci:z.ci,o:g,a:g.a,len:g.len}:null}if(z.k==='xt'){const T=P.xtr.find(q=>q.id===z.id),q=T&&T.type==='music'&&T.clips[z.ci];return q?{main:false,T,ci:z.ci,o:q,a:q.a,len:q.b-q.a}:null}return null};
- const groupOf=m=>{if(!selC||selC.k!=='multi')return[m];const L=selC.items.map(infoOf).filter(Boolean);return L.some(q=>q.o===m.o)&&L.length>1?L:[m]};
- const copyMany=L=>{if(L.length===1)return copyOf(L[0]);const a0=Math.min(...L.map(q=>q.a));return{items:L.map(q=>({c:copyOf(q),rel:q.a-a0,src:q.main?{main:true}:{main:false,T:q.T}})),len:Math.max(...L.map(q=>q.a+q.len))-a0}};
- const delMany=L=>{if(L.length===1)return delMus(L[0]);selC={k:'multi',items:L.map(q=>q.main?{k:'music',id:0,ci:q.ci}:{k:'xt',id:q.T.id,ci:q.ci})};delSel()};
- const delMus=m=>{selC=m.main?{k:'music',id:0,ci:m.ci}:{k:'xt',id:m.T.id,ci:m.ci};delSel()};
- inner.addEventListener('contextmenu',e=>{const x=e.clientX,y=e.clientY,el=tlEl(x,y)||e.target,m=musInfo(el),dst=trackAt(x,y);if(!m&&!dst)return;e.preventDefault();e.stopPropagation();pause();const pos=tAt(x);const it=[];
-  const G=m?groupOf(m):[],N=G.length>1?` (${G.length}개)`:'';
-  if(m){it.push(['📋 복사'+N,()=>{window.musClip=copyMany(G);cutMsg(`음악${N}을 복사했어요. 원하는 곳에서 오른쪽 클릭 → 붙여넣기 하세요.`)}]);it.push(['✂️ 잘라내기'+N,()=>{window.musClip=copyMany(G);delMany(G)}])}
-  if(window.musClip)it.push(['📌 여기에 붙여넣기'+(window.musClip.items?` (${window.musClip.items.length}개)`:''),()=>pasteAt(dst||(m?{main:m.main,T:m.T}:null),m?pos:pos)]);
+ /* 모든 클립(영상·음악·자막·제목·로고·추가 트랙) 공통 복사 */
+ const info=z=>{if(!z)return null;const k=z.k;
+  if(k==='music'){const g=MS()[z.ci];return g?{z,kind:'m',o:g,a:g.a,len:g.len,main:true,ci:z.ci}:null}
+  if(k==='xt'){const T=P.xtr.find(q=>q.id===z.id),q=T&&T.clips[z.ci];return q?{z,kind:'x',T,o:q,a:q.a,len:q.b-q.a,main:false,ci:z.ci}:null}
+  if(k==='tsub'){const q=(P.tsubs||[])[z.ci];return q?{z,kind:'t',o:q,a:q.a,len:q.b-q.a}:null}
+  if(k==='hook'||k==='foot'||k==='logo'){const q=clips(OVO(k))[z.ci];return q?{z,kind:'o',k,o:q,a:q.a,len:cEnd(q)-q.a}:null}
+  if(k==='video'){const i=P.scenes.findIndex(q=>q.id===z.id);return i>=0?{z,kind:'v',o:P.scenes[i],i,a:startOf(i),len:P.scenes[i].dur}:null}return null};
+ const clipInfo=el=>{const cl=el&&el.closest&&el.closest('#tracks .clip');if(!cl)return null;const d=cl.dataset,m=info({k:d.k,id:+d.id,ci:d.ci!=null?+d.ci:null});if(m)m.cl=cl;return m};
+ const grp=m=>{if(!selC||selC.k!=='multi')return[m];const L=selC.items.map(info).filter(Boolean);return L.length>1&&L.some(q=>q.o===m.o)?L:[m]};
+ const cpItem=m=>{if(m.kind==='m')return{kind:'m',c:copyOf(m),src:{kind:'m'}};
+  if(m.kind==='x'){if(m.T.type==='music')return{kind:'x',c:copyOf(m),src:{kind:'x',T:m.T}};const c={...m.o};if(m.T.type==='video')delete c.el;c.len=m.len;return{kind:'x',c,src:{kind:'x',T:m.T}}}
+  const c={...m.o};c.len=m.len;if(c.env)c.env=c.env.map(p=>({...p}));return{kind:m.kind,c,src:{kind:m.kind,k:m.k}}};
+ const cpMany=L=>{const a0=Math.min(...L.map(q=>q.a));return{items:L.map(q=>({...cpItem(q),rel:q.a-a0})),len:Math.max(...L.map(q=>q.a+q.len))-a0}};
+ const dstAt=(x,y)=>{const el=tlEl(x,y)||document.elementFromPoint(x,y),tk=el&&el.closest&&el.closest('.trk');if(!tk)return null;const r=tk.dataset.tr;if(r==='music')return{kind:'m'};if(r==='video')return{kind:'v'};if(r==='sub')return{kind:'t'};if(r==='hook'||r==='foot'||r==='logo')return{kind:'o',k:r};if(r==='xt'){const T=P.xtr.find(q=>q.id===+tk.dataset.xid);return T?{kind:'x',T}:null}return null};
+ const fits=(it,d)=>{if(!d)return false;const mus=it.kind==='m'||(it.kind==='x'&&it.src.T.type==='music');if(mus)return d.kind==='m'||(d.kind==='x'&&d.T.type==='music');if(it.kind==='x')return d.kind==='x'&&d.T.type===it.src.T.type;if(it.kind==='o')return d.kind==='o';return d.kind===it.kind};
+ function pasteItem(it,d,pos,vIns){const c=it.c;d=d||it.src;
+  const mus=it.kind==='m'||(it.kind==='x'&&it.src.T.type==='music');
+  if(mus){const T=d.kind==='x'?(P.xtr.includes(d.T)?d.T:null):null;return pasteOne(d.kind==='m'?{main:true}:{main:false,T:T||undefined},pos,c,true)!==false}
+  if(it.kind==='x'){let T=P.xtr.includes(d.T)?d.T:null;if(!T)T=newTrack(it.src.T.type);const iv=T.clips.map(q=>[q.a,q.b]),a=+fitPos(iv,c.len,pos).toFixed(3),q={...c,a,b:+(a+c.len).toFixed(3)};delete q.len;
+   if(T.type==='video'){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=q.src;q.el=v}T.clips.push(q);T.clips.sort((x,y)=>x.a-y.a);return true}
+  if(it.kind==='t'){const L=P.tsubs||(P.tsubs=[]),iv=L.map(q=>[q.a,q.b]),a=+fitPos(iv,c.len,pos).toFixed(3),q={...c,a,b:+(a+c.len).toFixed(3)};delete q.len;L.push(q);L.sort((x,y)=>x.a-y.a);return true}
+  if(it.kind==='o'){const L=clips(OVO(d.k||it.src.k)),iv=L.map(q=>[q.a,cEnd(q)]),a=+fitPos(iv,c.len,pos).toFixed(3),q={...c,id:uid++,a,b:+(a+c.len).toFixed(3)};delete q.len;L.push(q);L.sort((x,y)=>x.a-y.a);return true}
+  if(it.kind==='v'){const q={...c,id:uid++,gap:0,_tf:null,_tfP:null,_tfK:null,_tail:null,_tailK:null,_useTail:false,_ovr:null};delete q.len;P.scenes.splice(vIns.i++,0,q);return true}return false}
+ function pasteAll(cb,dst,pos){if(!cb)return;cb=cb.items?cb:{items:[{...cpItemFromLegacy(cb),rel:0}]};snap();const ks=new Set(cb.items.map(it=>it.kind==='x'?'x'+it.src.T.id:it.kind==='o'?'o'+it.src.k:it.kind)),one=ks.size===1;
+  let vIns=null;if(cb.items.some(it=>it.kind==='v')){let best=P.scenes.length,bd=1e9;for(let i=0;i<=P.scenes.length;i++){const b=i<P.scenes.length?startOf(i)-(P.scenes[i].gap||0):total(),dd=Math.abs(b-pos);if(dd<bd){bd=dd;best=i}}vIns={i:best}}
+  let n=0;for(const it of cb.items){const d=one&&fits(it,dst)?dst:null;if(pasteItem(it,d,pos+it.rel,vIns))n++}
+  save();renderHeads();renderTL();try{redraw()}catch(_){}levels(true);try{xSync(true)}catch(_){}cutMsg(`클립 ${n}개를 붙여 넣었어요.`)}
+ const cpItemFromLegacy=c=>({kind:c.main?'m':'x',c,src:c.main?{kind:'m'}:{kind:'x',T:(P.xtr||[]).find(q=>q.type==='music')}});
+ const delMany=L=>{selC=L.length===1?{...L[0].z}:{k:'multi',items:L.map(q=>q.z)};delSel()};
+ inner.addEventListener('contextmenu',e=>{const x=e.clientX,y=e.clientY,el=tlEl(x,y)||e.target,m=clipInfo(el),dst=dstAt(x,y);if(!m&&!dst)return;e.preventDefault();e.stopPropagation();pause();const pos=tAt(x);const it=[];
+  const G=m?grp(m):[],N=G.length>1?` (${G.length}개)`:'',cb=window.musClip;
+  if(m){it.push(['📋 복사'+N,()=>{window.musClip=cpMany(G);cutMsg(`클립${N}을 복사했어요. 원하는 곳에서 오른쪽 클릭 → 붙여넣기 하세요.`)}]);it.push(['✂️ 잘라내기'+N,()=>{window.musClip=cpMany(G);delMany(G)}])}
+  if(cb)it.push(['📌 여기에 붙여넣기'+(cb.items&&cb.items.length>1?` (${cb.items.length}개)`:''),()=>pasteAll(cb,dst,pos)]);
   if(m)it.push(['🗑 삭제'+N,()=>delMany(G)]);
   if(!it.length)return;let mn=$('#ctxMenu');if(!mn){mn=document.createElement('div');mn.id='ctxMenu';mn.className='lpmenu ctx';document.body.appendChild(mn);document.addEventListener('pointerdown',ev=>{if(mn.hidden||ev.target.closest('#ctxMenu'))return;mn.hidden=true},true);addEventListener('keydown',ev=>{if(ev.key==='Escape')mn.hidden=true});addEventListener('blur',()=>{mn.hidden=true})}
   mn.textContent='';for(const [lb,fn] of it){const b=document.createElement('button');b.type='button';b.textContent=lb;b.onclick=()=>{mn.hidden=true;fn()};mn.appendChild(b)}mn.hidden=false;const r=mn.getBoundingClientRect();mn.style.left=Math.min(innerWidth-r.width-8,x+4)+'px';mn.style.top=Math.min(innerHeight-r.height-8,y+4)+'px'},true);
  // Option(Alt)+끌기 = 복사
  let ad=null;const gh=document.createElement('div');gh.style.cssText='position:fixed;z-index:62;pointer-events:none;border:2px dashed #fff;background:rgba(14,124,116,.55);border-radius:8px;display:none;font:12px/18px sans-serif;color:#fff;padding:0 6px;overflow:hidden;white-space:nowrap';document.body.appendChild(gh);
- inner.addEventListener('pointerdown',e=>{if(!e.altKey||e.button||window.penOn)return;const el=tlEl(e.clientX,e.clientY)||e.target;if(el.closest('.fdi,.fdo,.hl,.hr'))return;const m=musInfo(el);if(!m)return;e.preventDefault();e.stopImmediatePropagation();pause();
-  const rc=m.cl.getBoundingClientRect(),G=groupOf(m),gA=Math.min(...G.map(q=>q.a));ad={c:copyMany(G),n:G.length,off:tAt(e.clientX)-gA,dx:(tAt(e.clientX)-gA)*pxs,h:rc.height,x0:e.clientX,y0:e.clientY,moved:false,w:G.length>1?ad_w(G):rc.width};try{inner.setPointerCapture(e.pointerId)}catch(_){}document.body.style.cursor='copy'},true);
+ inner.addEventListener('pointerdown',e=>{if(!e.altKey||e.button||window.penOn)return;const el=tlEl(e.clientX,e.clientY)||e.target;if(el.closest('.fdi,.fdo,.hl,.hr'))return;const m=clipInfo(el);if(!m)return;e.preventDefault();e.stopImmediatePropagation();pause();
+  const rc=m.cl.getBoundingClientRect(),G=grp(m),gA=Math.min(...G.map(q=>q.a));ad={c:cpMany(G),n:G.length,off:tAt(e.clientX)-gA,dx:(tAt(e.clientX)-gA)*pxs,h:rc.height,x0:e.clientX,y0:e.clientY,moved:false,w:G.length>1?ad_w(G):rc.width};try{inner.setPointerCapture(e.pointerId)}catch(_){}document.body.style.cursor='copy'},true);
  inner.addEventListener('pointermove',e=>{if(!ad)return;e.stopImmediatePropagation();if(!ad.moved&&Math.hypot(e.clientX-ad.x0,e.clientY-ad.y0)<4)return;ad.moved=true;const pos=Math.max(0,tAt(e.clientX)-ad.off);gh.style.display='block';gh.style.width=Math.max(8,ad.w)+'px';gh.style.height=ad.h+'px';gh.style.left=(e.clientX-ad.dx)+'px';gh.style.top=(e.clientY-ad.h/2)+'px';gh.textContent=(ad.n>1?`＋ ${ad.n}개 복사 `:'＋ 복사 ')+fmt(pos)},true);
  function ad_w(G){const a0=Math.min(...G.map(q=>q.a)),b0=Math.max(...G.map(q=>q.a+q.len));return (b0-a0)*pxs}
- const adUp=e=>{if(!ad)return;e.stopImmediatePropagation();const d=ad;ad=null;gh.style.display='none';document.body.style.cursor='';try{inner.releasePointerCapture(e.pointerId)}catch(_){}if(!d.moved)return;const dst=trackAt(e.clientX,e.clientY)||(d.c.main?{main:true}:null);pasteAt(dst,Math.max(0,tAt(e.clientX)-d.off),d.c)};
+ const adUp=e=>{if(!ad)return;e.stopImmediatePropagation();const d=ad;ad=null;gh.style.display='none';document.body.style.cursor='';try{inner.releasePointerCapture(e.pointerId)}catch(_){}if(!d.moved)return;pasteAll(d.c,dstAt(e.clientX,e.clientY),Math.max(0,tAt(e.clientX)-d.off))};
  inner.addEventListener('pointerup',adUp,true);inner.addEventListener('pointercancel',adUp,true);
 }
 /* ---------- BGM volume envelope ---------- */
@@ -1713,17 +1737,21 @@ let fsRoots=[],fsLoc=null,hCur=null;
 const locTxt=l=>['💽 '+l.root.name,...l.sub].join(' › ');
 sttKV('saveRoots').then(v=>{if(Array.isArray(v))fsRoots=v}).catch(()=>{});
 sttKV('saveLoc').then(v=>{if(v&&v.root){fsLoc={root:v.root,sub:v.sub||[]};try{locShow()}catch(_){}}}).catch(()=>{});
-async function hPerm(h){try{if(await h.queryPermission({mode:'readwrite'})==='granted')return true;return await h.requestPermission({mode:'readwrite'})==='granted'}catch(_){return false}}
+const withTO=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);
+async function hQ(h){try{return await withTO(h.queryPermission({mode:'readwrite'}),3000,'prompt')}catch(_){return 'denied'}}
+async function hPerm(h,say){try{if(await hQ(h)==='granted')return true;if(say)say(`크롬 창 위쪽(주소창 아래)에 뜬 허용 창에서 「${h.name}」 폴더의 [파일 수정 허용]을 눌러 주세요. ('방문할 때마다 허용'을 고르면 다음부터는 묻지 않아요)`);
+ const r=await withTO(h.requestPermission({mode:'readwrite'}).catch(e=>'err:'+(e&&e.name)),30000,'timeout');return r==='granted'}catch(_){return false}}
 async function hWalk(l){let d=l.root;for(const n of l.sub)d=await d.getDirectoryHandle(n);return d}
 function hRoots(){const q=$('#fq');q.innerHTML='';fsRoots.forEach((h,i)=>{const b=document.createElement('button');b.className='b'+(hCur&&hCur.root===h?' on':'');b.type='button';b.innerHTML='💽 <span></span> <i title="목록에서 빼기" style="font-style:normal;opacity:.6;margin-left:4px">✕</i>';b.querySelector('span').textContent=h.name;b.onclick=async e=>{if(e.target.tagName==='I'){fsRoots.splice(i,1);await sttKV('saveRoots',fsRoots);if(hCur&&hCur.root===h)hCur=null;hRoots();hOpen();return}hCur={root:h,sub:[]};hRoots();hOpen()};q.appendChild(b)});
  const a=document.createElement('button');a.className='b';a.type='button';a.textContent='＋ 하드·폴더 추가';a.onclick=hAddRoot;q.appendChild(a)}
-async function hAddRoot(){try{const h=await showDirectoryPicker({id:'shorts-root',mode:'readwrite',startIn:'videos'});for(const r of fsRoots){try{if(await r.isSameEntry(h)){hCur={root:r,sub:[]};hRoots();hOpen();return}}catch(_){}}fsRoots.push(h);await sttKV('saveRoots',fsRoots);hCur={root:h,sub:[]};hRoots();hOpen()}catch(e){if(e&&e.name!=='AbortError'){$('#fpath').textContent='이 위치는 고를 수 없어요(맥 전체·홈 폴더 자체는 크롬이 막아요). 외장하드, 동영상·문서 같은 폴더를 골라 주세요.'}}}
-async function hOpen(){const P_=$('#fpath'),L=$('#flist');P_.innerHTML='';L.innerHTML='';
+async function hAddRoot(){$('#fpath').textContent='';try{const h=await showDirectoryPicker({id:'shorts-root',mode:'readwrite',startIn:'videos'});for(const r of fsRoots){try{if(await r.isSameEntry(h)){hCur={root:r,sub:[]};hRoots();hOpen();return}}catch(_){}}fsRoots.push(h);await sttKV('saveRoots',fsRoots);hCur={root:h,sub:[]};hRoots();hOpen()}catch(e){if(e&&e.name!=='AbortError'){$('#fpath').textContent=e.name==='SecurityError'||e.name==='NotAllowedError'?'다른 허용 창이 열려 있어 폴더 창을 열 수 없었어요. 크롬 위쪽의 허용 창을 먼저 닫거나 허용한 뒤 다시 눌러 주세요.':'이 위치는 고를 수 없어요(맥 전체·홈 폴더 자체는 크롬이 막아요). 외장하드, 동영상·문서 같은 폴더를 골라 주세요.'}}}
+let hTok=0;async function hOpen(){const tok=++hTok,P_=$('#fpath'),L=$('#flist');P_.innerHTML='';L.innerHTML='';
  if(!hCur){P_.textContent=fsRoots.length?'위에서 하드·폴더를 고르세요.':'처음 한 번 [＋ 하드·폴더 추가]로 외장하드나 자주 쓰는 큰 폴더(예: 동영상)를 추가하세요. 그다음부터는 여기서 그 안의 폴더로 바로 들어가 고를 수 있어요.';return}
  const parts=[hCur.root.name,...hCur.sub];parts.forEach((n,i)=>{if(i){P_.appendChild(document.createTextNode(' › '))}const a=document.createElement('a');a.href='#';a.textContent=(i?'📁 ':'💽 ')+n;a.style.cssText='color:inherit;text-decoration:'+(i<parts.length-1?'underline':'none')+';font-weight:'+(i===parts.length-1?'700':'400');a.onclick=e=>{e.preventDefault();hCur={root:hCur.root,sub:hCur.sub.slice(0,i)};hOpen()};P_.appendChild(a)});
- L.textContent='불러오는 중…';
- try{if(!await hPerm(hCur.root)){L.textContent='이 하드·폴더에 접근을 허락해야 해요. 위의 이름을 다시 눌러 허락해 주세요.';return}
-  const d=await hWalk(hCur),ents=[];for await(const [n,h] of d.entries())if(h.kind==='directory'&&!n.startsWith('.'))ents.push(n);ents.sort((a,b)=>a.localeCompare(b,'ko'));L.textContent='';
+ L.textContent='불러오는 중…';const cur=hCur;
+ try{if(await hQ(cur.root)!=='granted'){L.textContent='';const b=document.createElement('button');b.className='up';b.textContent=`🔓 「${cur.root.name}」 폴더 사용 허락하기`;const msg=document.createElement('div');msg.style.cssText='font-size:12px;color:var(--mut);margin-top:4px;white-space:normal';msg.textContent='크롬이 이 폴더를 쓸 때마다 허락을 받아요. 버튼을 누른 뒤 위쪽 허용 창에서 [파일 수정 허용]을 눌러 주세요.';
+   b.onclick=async()=>{msg.textContent='크롬 위쪽 허용 창을 확인해 주세요…';const ok=await hPerm(cur.root);if(tok!==hTok)return;if(ok)hOpen();else msg.textContent='허락되지 않았어요. 다시 눌러 [파일 수정 허용]을 골라 주세요.'};L.append(b,msg);return}
+  const d=await hWalk(cur),ents=[];let timedOut=false;await withTO((async()=>{for await(const [n,h] of d.entries()){if(tok!==hTok)return;if(h.kind==='directory'&&!n.startsWith('.'))ents.push(n)}})(),10000,null).then(()=>{});if(tok!==hTok)return;ents.sort((a,b)=>a.localeCompare(b,'ko'));L.textContent='';
   if(hCur.sub.length){const up=document.createElement('button');up.className='up';up.textContent='⬆ 위 폴더';up.onclick=()=>{hCur={root:hCur.root,sub:hCur.sub.slice(0,-1)};hOpen()};L.appendChild(up)}
   for(const n of ents){const bt=document.createElement('button');bt.textContent='📁 '+n;bt.onclick=()=>{hCur={root:hCur.root,sub:[...hCur.sub,n]};hOpen()};L.appendChild(bt)}
   const nf=document.createElement('button');nf.className='up';nf.textContent='＋ 새 폴더 만들기';nf.onclick=async()=>{const n=(prompt('새 폴더 이름','새 폴더')||'').replace(/[\\/:*?"<>|]/g,'').trim();if(!n)return;try{await d.getDirectoryHandle(n,{create:true});hCur={root:hCur.root,sub:[...hCur.sub,n]};hOpen()}catch(e){alert('폴더를 만들지 못했어요.')}};L.appendChild(nf)}
@@ -1750,7 +1778,7 @@ async function dirWrite(dir,base,ext){const d=DSK;let path=(dir.endsWith('/')?di
  const CH=16*1048576,n=outBlob.size;for(let o=0;o<n||o===0;o+=CH){const u=new Uint8Array(await outBlob.slice(o,Math.min(n,o+CH)).arrayBuffer());if(o===0)await d.fs.writeFile(path,u);else await d.fs.appendFile(path,u);etaSet(Math.min(1,(o+CH)/Math.max(1,n)),0);if(n===0)break}
  return path}
 async function finishSave(){const name=outFile()+'.'+outExt;
- if(HM()&&fsLoc&&window._hUse){window._hUse=false;try{const fh=await hFileFor(outExt);if(fh){const w=await fh.createWritable(),n=outBlob.size,CH=32*1048576;for(let o=0;o<n;o+=CH){await w.write(outBlob.slice(o,Math.min(n,o+CH)));etaSet(Math.min(1,(o+CH)/n),0)}await w.close();return locTxt(fsLoc)+' › '+fh.name}}catch(e){console.warn('loc write failed',e);$('#outMsg').textContent='고른 위치에 저장하지 못했어요.'}}
+ if(HM()&&fsLoc&&window._hUse){window._hUse=false;try{const fh=await withTO(hFileFor(outExt),15000,null);if(fh){const w=await fh.createWritable(),n=outBlob.size,CH=32*1048576;for(let o=0;o<n;o+=CH){await w.write(outBlob.slice(o,Math.min(n,o+CH)));etaSet(Math.min(1,(o+CH)/n),0)}await w.close();return locTxt(fsLoc)+' › '+fh.name}}catch(e){console.warn('loc write failed',e);$('#outMsg').textContent='고른 위치에 저장하지 못했어요.'}}
  if(saveDir&&DSK&&DSK.fs){try{const pth=await dirWrite(saveDir,outFile(),outExt);try{await DSK.shell.showItemInFolder(pth)}catch(_){}return prettyDir(pth)}catch(e){console.warn('dir write failed',e);$('#outMsg').textContent='고른 폴더에 저장하지 못해 다운로드 폴더에 저장할게요.'}}
  if(saveH&&(saveH.name||'').toLowerCase().endsWith('.'+outExt)){try{const w=await saveH.createWritable(),n=outBlob.size,CH=32*1048576;for(let o=0;o<n;o+=CH){await w.write(outBlob.slice(o,Math.min(n,o+CH)));etaSet(Math.min(1,(o+CH)/n),0)}await w.close();try{await sttKV('lastOut',saveH);localStorage.setItem('shorts-lastname',saveH.name)}catch(_){}return saveH.name}catch(e){console.warn('picker write failed',e)}}
  const dl=await capP.dl;if(!dl&&!window.claude){try{const u=URL.createObjectURL(outBlob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return name}catch(e){console.warn(e)}}if(!dl){$('#outMsg').textContent='이 화면에선 바로 저장할 수 없어요. 아래 영상을 우클릭(길게 눌러) 저장하세요.';return false}
@@ -1954,7 +1982,7 @@ $('#fmt').onchange=()=>{fmtUI();try{localStorage.setItem('shorts-fmt',$('#fmt').
 const xmode=()=>(document.querySelector('input[name=xm]:checked')||{}).value||'fast';
 function xmHintUI(){const h=$('#xmHint');if(!h)return;const T=total(),rt=xmode()==='rt';h.classList.toggle('warn',rt);h.textContent=rt?`영상 길이만큼 실제로 재생하며 녹화해요. 약 ${fmt(T)} 걸리고, 그동안 이 창을 열어 두어야 해요(다른 창으로 가면 녹화가 잠시 멈춰요).`:`영상을 실제 길이보다 빠르게 만들어요(권장). 안 되는 영상이면 실시간 저장으로 안내해요.`}
 document.addEventListener('change',e=>{if(e.target.name==='xm')xmHintUI()});
-async function preparePick(ext){await dskP;if(DSK&&DSK.fs&&saveDir)return true;if(HM()&&fsLoc){try{if(await hPerm(fsLoc.root)){await hWalk(fsLoc);window._hUse=true;return true}}catch(e){console.warn('loc',e)}window._hUse=false;$('#outMsg').textContent='고른 위치('+locTxt(fsLoc)+')에 저장할 수 없어 저장 창을 열어요.'}if(saveH&&(saveH.name||'').toLowerCase().endsWith('.'+ext))return true;
+async function preparePick(ext){await dskP;if(DSK&&DSK.fs&&saveDir)return true;if(HM()&&fsLoc){const say=m=>{$('#outMsg').textContent=m};try{if(await hPerm(fsLoc.root,say)){await withTO(hWalk(fsLoc),8000,null);say('');window._hUse=true;return true}}catch(e){console.warn('loc',e)}window._hUse=false;say('저장 폴더('+locTxt(fsLoc)+') 사용이 허락되지 않았어요. 다시 [저장]을 눌러 위쪽 허용 창에서 [파일 수정 허용]을 고르거나, [위치 선택]에서 다른 곳을 골라 주세요. (폴더가 지워졌거나 외장하드가 빠졌을 수도 있어요)');return false}if(saveH&&(saveH.name||'').toLowerCase().endsWith('.'+ext))return true;
  if(window.showSaveFilePicker&&!window.claude){let last=null;try{last=await sttKV('lastOut')}catch(_){}try{saveH=await showSaveFilePicker({suggestedName:outFile()+'.'+ext,id:'shorts-out',startIn:last||'videos',types:[{description:ext==='mp4'?'MP4 영상':ext.toUpperCase(),accept:ext==='mp4'?{'video/mp4':['.mp4']}:ext==='mp3'?{'audio/mpeg':['.mp3']}:{'audio/wav':['.wav']}}]});$('#outName').value=saveH.name.replace(/\.(mp4|webm|mp3|wav)$/i,'');locShow();return true}catch(e){if(e&&e.name==='AbortError'){$('#outMsg').textContent='저장 위치를 고르지 않아 취소했어요.';return false}saveH=null}}return true}
 const expVis=()=>{if(!window.expBusy&&!rec)return;if(document.hidden){if(rec&&rec.state==='recording'){rec.pause();pause();window._recHid=true}}else{if(window._recHid&&rec&&rec.state==='paused'){window._recHid=false;$('#outMsg').textContent='이 창으로 돌아와서 이어서 녹화해요.';rec.resume();play()}else if(window.expBusy&&!rec)$('#outMsg').textContent=''}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(window.expBusy||rec))$('#outMsg').textContent=rec?'다른 창으로 가서 녹화를 잠시 멈췄어요. 이 창으로 돌아오면 이어서 녹화해요.':'다른 창으로 가면 저장이 잠시 멈춰요. 이 창으로 돌아오면 이어서 만들어요.';expVis()});

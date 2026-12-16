@@ -614,8 +614,15 @@ function loop(){if(!playing)return;t=(performance.now()-t0)/1000;preroll();if(((
  if(t>=T){t=T;pause();render(t);ui();if(rec)setTimeout(()=>rec&&rec.state!=='inactive'&&rec.stop(),200);return}
  levels(false);bgmSync(false);xSync(false);
  syncMedia(false);render(t);ui();requestAnimationFrame(loop)}
-function play(){if(playing||total()<=0)return;for(const q of P.scenes)q._pre=null;if(t>=total()-.02)t=0;playing=true;t0=performance.now()-t*1000;syncMedia(true);graph();
- bgmSync(true);xSync(true);requestAnimationFrame(loop);ui()}
+/* 재생 시작: 소리 엔진이 깨어나고 영상이 실제로 재생을 시작한 뒤에 시계를 출발 (폰에서 첫 소리가 씹히는 문제) */
+const waitPlaying=(el,ms)=>new Promise(res=>{if(!el||(!el.paused&&el.readyState>=3))return res();let done=false;const f=()=>{if(done)return;done=true;el.removeEventListener('playing',f);res()};el.addEventListener('playing',f);setTimeout(f,ms)});
+let playTok=0;
+function play(onStart){if(playing||total()<=0)return;for(const q of P.scenes)q._pre=null;if(t>=total()-.02)t=0;playing=true;const tok=++playTok;t0=performance.now()-t*1000;ui();
+ graph();const acR=ac&&ac.state!=='running'?Promise.race([ac.resume().catch(()=>{}),new Promise(r=>setTimeout(r,1000))]):Promise.resolve();
+ acR.then(async()=>{if(!playing||tok!==playTok)return;levels(true);syncMedia(true);bgmSync(true);xSync(true);
+  const r=at(t),el=r&&r.s.bg.type==='video'&&!r.s.rev?r.s.bg.el:null;if(el)await waitPlaying(el,1500);
+  if(!playing||tok!==playTok)return;t0=performance.now()-t*1000;if(el&&!el.paused&&isFinite(el.currentTime)){/* 영상 실제 위치에 시계를 맞춤 */const lt=(el.currentTime-(r.s.in||0))/SP(r.s);if(Math.abs(lt-r.lt)<.5){t=r.start+lt;t0=performance.now()-t*1000}}
+  if(onStart)try{onStart()}catch(_){}requestAnimationFrame(loop);ui()})}
 function MS(){return P.bgm&&P.bgm.segs?P.bgm.segs.filter(g=>g.len>0):[]}
 function bgmSync(force){const b=P.bgm;if(!b)return;const g=MS().find(q=>t>=q.a&&t<q.a+q.len);if(!playing||!g){if(!b.el.paused)b.el.pause();return}const want=(g.in||0)+(t-g.a);if(force||Math.abs(b.el.currentTime-want)>.35)b.el.currentTime=want;if(b.el.paused)b.el.play().catch(()=>{})}
 function pause(){playing=false;window._solo=null;P.scenes.forEach(s=>s.bg.type==='video'&&s.bg.el.pause());if(P.bgm)P.bgm.el.pause();for(const T of P.xtr||[])for(const c of T.clips)if(c.el&&c.el.pause)c.el.pause();ui()}
@@ -2014,7 +2021,7 @@ $('#goExp').onclick=async()=>{
   if(!cancelled&&chunks.length&&!ok){$('#eta').hidden=true;$('#pg').style.width='0';$('#outMsg').textContent=`녹화가 ${fmt(reached)}에서 끊겼어요. 망가진 파일은 저장하지 않았어요.`;return}
   if(!ok){$('#eta').hidden=true;$('#outMsg').textContent='저장을 취소했어요.';$('#pg').style.width='0';return}
   expDone(new Blob(chunks,{type:mime.split(';')[0]}),ext,w,h)};
- t=0;cur=-1;render(0);window.recT0=performance.now();window.expT0=performance.now();rec.start(250);play()};
+ t=0;cur=-1;render(0);window.expT0=performance.now();play(()=>{window.recT0=performance.now();if(rec&&rec.state==='inactive')rec.start(250)})};
 $('#cancelExp').onclick=()=>{cancelled=true;pause();if(rec&&rec.state!=='inactive')rec.stop()};
 async function saveOut(){if(!outBlob)return;$('#saveBtn').hidden=true;const ok=await finishSave();if(ok){$('#expDlg').hidden=true;$('#outV').style.display='none';$('#outMsg').textContent='';cutMsg('영상을 저장했어요: '+ok)}else $('#saveBtn').hidden=false}
 $('#saveBtn').onclick=saveOut;

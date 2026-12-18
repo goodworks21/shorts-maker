@@ -125,6 +125,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div class="ar"><label for="aFi">페이드 인:</label><input type="range" id="aFi" min="0" max="5" step="0.5" style="accent-color:#1e90ff"><span class="pill" id="pFi"></span></div>
       <div class="ar"><label for="aFo">페이드 아웃:</label><input type="range" id="aFo" min="0" max="5" step="0.5" style="accent-color:#1e90ff"><span class="pill" id="pFo"></span></div>
       <div class="ar" hidden><label for="aRev">거꾸로:</label><span><input type="checkbox" id="aRev"></span><span></span></div>
+      <div class="ar"><label for="aColP">색감:</label><select id="aColP" style="min-height:24px;height:24px;padding:0 6px;font-size:12px"><option value="">직접 조절</option><option value="0,0,0,0">원본</option><option value="10,5,10,0">밝고 선명하게</option><option value="5,5,15,30">따뜻하게</option><option value="0,5,0,-30">시원하게</option><option value="0,20,30,0">진하게</option><option value="5,-10,-25,25">빈티지</option><option value="0,10,-100,0">흑백</option><option value="15,-10,-10,10">부드럽게</option></select><button class="pill" type="button" id="aColR" style="cursor:pointer;background:none">초기화</button></div>
+      <div class="ar"><label for="aBr">밝기:</label><input type="range" id="aBr" min="-100" max="100" step="1" style="accent-color:#ffd166"><span class="pill" id="pBr"></span></div>
+      <div class="ar"><label for="aCt">대비:</label><input type="range" id="aCt" min="-100" max="100" step="1" style="accent-color:#ffd166"><span class="pill" id="pCt"></span></div>
+      <div class="ar"><label for="aSa">채도:</label><input type="range" id="aSa" min="-100" max="100" step="1" style="accent-color:#ffd166"><span class="pill" id="pSa"></span></div>
+      <div class="ar"><label for="aTp">색온도:</label><input type="range" id="aTp" min="-100" max="100" step="1" style="accent-color:#ff9f43"><span class="pill" id="pTp"></span></div>
       <div class="ar"><label for="aEqP">이퀄라이저:</label><select id="aEqP" style="min-height:24px;height:24px;padding:0 6px;font-size:12px"><option value="">직접 조절</option><option value="0,0,0,0,0,0,0,0,0,0">기본 (평탄)</option><option value="-6,-5,-3,-1,1,3,4,4,2,0">목소리 또렷하게</option><option value="-4,-3,-2,-3,-1,1,2,2,1,0">울림·웅웅거림 줄이기</option><option value="6,6,5,3,1,0,0,0,0,0">저음 강조</option><option value="0,0,0,0,0,1,3,5,6,6">고음 강조</option><option value="2,2,1,0,0,-1,-2,-3,-4,-4">부드럽게</option><option value="-12,-12,-10,-4,3,6,4,-4,-10,-12">전화·라디오</option></select><button class="pill" type="button" id="aEqR" title="모두 0으로" style="cursor:pointer;background:none">초기화</button></div>
       <div class="ar"><label for="aEqS">내 설정:</label><span style="display:flex;gap:4px;min-width:0"><button class="pill" type="button" id="aEqS" title="지금 이퀄라이저 값을 이름 붙여 저장 (5개까지)" style="cursor:pointer;background:none;padding:0 8px">＋ 지금 값 저장</button><button class="pill" type="button" id="aEqD" hidden title="고른 내 설정을 목록에서 지워요" style="cursor:pointer;background:none;padding:0 8px">삭제</button></span><span></span></div>
       <div class="ar" id="aEqF" hidden style="grid-template-columns:minmax(0,1fr) auto auto"><input id="aEqN" maxlength="20" placeholder="설정 이름" style="min-height:24px;height:24px;padding:0 8px;font-size:12px;min-width:0"><select id="aEqW" hidden style="min-height:24px;height:24px;font-size:12px;padding:0 4px;max-width:110px" title="5개가 다 차서 바꿀 설정을 골라요"></select><span style="display:flex;gap:4px"><button class="pill" type="button" id="aEqOk" style="cursor:pointer;background:#1e90ff;color:#fff;border-color:#1e90ff;padding:0 8px">저장</button><button class="pill" type="button" id="aEqX" style="cursor:pointer;background:none;padding:0 6px">취소</button></span></div>
@@ -476,6 +481,12 @@ function drawSide(w,side,c){const s=side==='A'?w.A:w.B,lt=side==='A'?w.ltA:w.ltB
  trPrep(w.iB).then(()=>{if(!playing&&!window.expBusy)render(t)});
  if(side==='A'){const k=tailKey(s);if(s._tailK!==k)tailPrep(s);s._useTail=s._tailK===k&&!!s._tail;drawBg(s,s.dur,c);s._useTail=false}else drawBg(s,0,c)}
 window.__trWin=tt=>{const w=trWin(at(tt));return w&&{iB:w.iB,p:+w.p.toFixed(3),live:w.live,ready:!!(w.B._tf&&w.B._tf.key===trJKey(w.iB))}};
+const colOn=o=>!!(o&&(o.br||o.ct||o.sa||o.tp));
+const colF=o=>`brightness(${(1+(o.br||0)/100).toFixed(3)}) contrast(${(1+(o.ct||0)/100).toFixed(3)}) saturate(${(1+(o.sa||0)/100).toFixed(3)})`;
+function colDraw(c,el,a,L,T,dw,dh){/* draw image with colour settings a={br,ct,sa,tp} */const args=a.length===8?a:null;const o=colDraw.o;if(!colOn(o)){c.drawImage(el,...a);return}
+ c.save();if('filter' in c)c.filter=colF(o);c.drawImage(el,...a);c.restore();
+ if(o.tp){c.save();c.globalCompositeOperation='soft-light';c.globalAlpha=Math.min(1,Math.abs(o.tp)/100*.75);c.fillStyle=o.tp>0?'#ff8a00':'#0077ff';c.fillRect(L,T,dw,dh);c.restore()}
+ if(!('filter' in c)&&o.br){c.save();c.globalAlpha=Math.min(1,Math.abs(o.br)/100*.6);c.fillStyle=o.br>0?'#fff':'#000';c.fillRect(L,T,dw,dh);c.restore()}}
 function drawBg(s,lt,c=ctx){const W=cv.width,H=cv.height,b=s.bg,p=Math.min(lt/s.dur,1);
  if(b.type==='color'){const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,b.c1);g.addColorStop(1,b.c2);c.fillStyle=g;c.fillRect(0,0,W,H);
   const a=c.globalAlpha;c.globalAlpha=a*.13;c.fillStyle='#fff';c.beginPath();c.arc(W*.82,H*(.22+.04*p),W*.42,0,7);c.fill();c.beginPath();c.arc(W*.08,H*(.86-.03*p),W*.3,0,7);c.fill();c.globalAlpha=a;return}
@@ -484,7 +495,7 @@ function drawBg(s,lt,c=ctx){const W=cv.width,H=cv.height,b=s.bg,p=Math.min(lt/s.
  const cr=s.crop||{x:0,y:0,w:1,h:1},sx=cr.x*ew,sy=cr.y*eh,iw=cr.w*ew,ih=cr.h*eh;
  const m=b.type==='video'?'none':s.motion,k=m==='zoom-in'?1+.06*p:m==='zoom-out'?1.06-.06*p:1;
  const fit=Math.min(W/iw,H/ih),sc=fit*(s.z||1)*k,dw=iw*sc,dh=ih*sc,mx=Math.max(0,(dw-W)/2),my=Math.max(0,(dh-H)/2);s._fz=Math.max(W/iw,H/ih)/fit;s._mx=mx/W;s._my=my/H;
- const ox=Math.max(-mx,Math.min(mx,(s.ox||0)*W)),oy=Math.max(-my,Math.min(my,(s.oy||0)*H));const L=(W-dw)/2+ox,T=(H-dh)/2+oy;if(c===ctx)s._dr={L,T,dw,dh,W,H};c.drawImage(el,sx,sy,iw,ih,L,T,dw,dh)}
+ const ox=Math.max(-mx,Math.min(mx,(s.ox||0)*W)),oy=Math.max(-my,Math.min(my,(s.oy||0)*H));const L=(W-dw)/2+ox,T=(H-dh)/2+oy;if(c===ctx)s._dr={L,T,dw,dh,W,H};colDraw.o=s.col;colDraw(c,el,[sx,sy,iw,ih,L,T,dw,dh],Math.max(0,L),Math.max(0,T),Math.min(W,dw),Math.min(H,dh));colDraw.o=null}
 
 function parse(text){let hi=false;return String(text).split('\n').map(l=>l.split(/\s+/).filter(Boolean).map(w=>{const sg=[];let c='';for(const ch of w){if(ch==='*'){if(c)sg.push({t:c,hi});c='';hi=!hi}else c+=ch}if(c)sg.push({t:c,hi});return sg}).filter(w=>w.length))}
 function wrap(paras,maxW,sp){const rows=[];for(const ws of paras){let row=[],rw=0;for(const w of ws){const ww=w.reduce((a,g)=>a+ctx.measureText(g.t).width,0);if(row.length&&rw+sp+ww>maxW){rows.push({ws:row,w:rw});row=[];rw=0}rw+=(row.length?sp:0)+ww;row.push({sg:w,w:ww})}if(row.length)rows.push({ws:row,w:rw})}return rows}
@@ -557,7 +568,7 @@ function comp(c,A,B,p,k,W,H){p=Math.max(0,Math.min(1,p));const e=p<.5?2*p*p:1-(-
  default:c.drawImage(p<.5?A:B,0,0,W,H)}
  c.restore()}
 function envAt(tt){const E=P.env;if(!E||!E.length)return 1;if(tt<=E[0].t)return E[0].v;for(let i=1;i<E.length;i++)if(tt<=E[i].t){const a=E[i-1],b=E[i],f=(tt-a.t)/Math.max(1e-6,b.t-a.t);return a.v+(b.v-a.v)*f}return E[E.length-1].v}
-function xDrawMedia(tt,W,H){for(const T of P.xtr||[]){if(T.type==='sub'||T.on===false)continue;const c=T.clips.find(q=>tt>=q.a&&tt<q.b);if(!c||!c.el)continue;const el=c.el,iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;if(!iw)continue;const sc=Math.min(W/iw,H/ih)*(c.z||1),dw=iw*sc,dh=ih*sc;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.drawImage(el,(W-dw)/2,(H-dh)/2,dw,dh)}}
+function xDrawMedia(tt,W,H){for(const T of P.xtr||[]){if(T.type==='sub'||T.on===false)continue;const c=T.clips.find(q=>tt>=q.a&&tt<q.b);if(!c||!c.el)continue;const el=c.el,iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;if(!iw)continue;const sc=Math.min(W/iw,H/ih)*(c.z||1),dw=iw*sc,dh=ih*sc;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);colDraw.o=c.col;colDraw(ctx,el,[(W-dw)/2,(H-dh)/2,dw,dh],Math.max(0,(W-dw)/2),Math.max(0,(H-dh)/2),Math.min(W,dw),Math.min(H,dh));colDraw.o=null}}
 function xDrawSubs(tt){let n=0;for(const T of P.xtr||[]){if(T.type!=='sub')continue;n++;if(T.on===false||P.subOn===false)continue;const c=T.clips.find(q=>tt>=q.a&&tt<q.b);if(c){const yy=T.y??Math.max(8,(P.st.y??74)-13*n);if(c.fi||c.fo){ctx.save();ctx.globalAlpha*=tFade(c,tt);drawCap({text:c.text,anim:'none',dur:c.b-c.a},tt-c.a,yy);ctx.restore()}else drawCap({text:c.text,anim:'fade',dur:c.b-c.a},tt-c.a,yy)}}}
 function xSync(force){for(const T of P.xtr||[]){if(T.type==='music'){for(const c of T.clips){const el=c.el;if(!el)continue;const inside=(window._solo&&window._solo.filt?window._solo.set.has(c):T.on!==false)&&playing&&t>=c.a&&t<c.b;if(!inside){if(!el.paused)el.pause();continue}if(ac&&!el._g){try{el._src=ac.createMediaElementSource(el);el._eq=mkEq(ac);el._g=ac.createGain();el._src.connect(el._eq.in);el._eq.out.connect(el._g);el._g.connect(mix)}catch(_){}}if(el._g){el.volume=1;el._g.gain.setTargetAtTime(Math.max(0,xFade(c,t)),ac.currentTime,force?0:.03);el._eq.set(c.eq,!force)}else{try{el.volume=Math.max(0,Math.min(1,xFade(c,t)))}catch(_){}}const want=(c.in||0)+(t-c.a);if(force||Math.abs(el.currentTime-want)>.3)el.currentTime=want;if(el.paused)el.play().catch(()=>{})}continue}if(T.type!=='video')continue;for(const c of T.clips){const el=c.el;if(!el)continue;const inside=T.on!==false&&t>=c.a&&t<c.b,want=(c.in||0)+(t-c.a);if(!inside){if(!el.paused)el.pause();continue}if(playing){if(force||Math.abs(el.currentTime-want)>.3)el.currentTime=want;if(el.paused)el.play().catch(()=>{})}else{if(!el.paused)el.pause();if(force||Math.abs(el.currentTime-want)>.05){el.onseeked=()=>render(t);el.currentTime=want}}}}}
 const OVO=k=>k==='hook'?P.hs:k==='foot'?P.fs:P.logo;
@@ -1178,12 +1189,12 @@ let adjSnapT=0;const adjSnap=()=>{const n=Date.now();if(n-adjSnapT>800)snap();ad
 const pv={vol:s=>Math.round((s.vol??1)*100)+'%',spd:s=>Math.round(SP(s)*100)+'%',fi:s=>(s.fi||0).toFixed(2)+' 초',fo:s=>(s.fo||0).toFixed(2)+' 초'};
 function adjOne(z){if(!z)return null;if(z.k==='video'||z.k==='tr'){const sc=P.scenes.find(x=>x.id===z.id);return sc?{k:'v',o:sc,nm:`${P.scenes.indexOf(sc)+1}번 조각 · ${sc.bg.name||''}`}:null}
  if(z.k==='music'){const g=MS()[z.ci??0];return g?{k:'m',o:g,len:g.len,nm:`배경 음악 ${(z.ci??0)+1}번 조각`}:null}
- if(z.k==='xt'){const T=P.xtr.find(x=>x.id===z.id),q=T&&T.clips[z.ci];if(!q)return null;if(T.type==='music')return{k:'m',o:q,len:q.b-q.a,nm:`${T.name} · ${q.name||''}`};if(T.type==='sub'||T.type==='title')return{k:'t',o:q,len:q.b-q.a,nm:`${T.name} 클립`};return{k:'none',nm:T.name,why:'추가 영상·이미지 트랙 클립은 조절할 항목이 없어요.'}}
+ if(z.k==='xt'){const T=P.xtr.find(x=>x.id===z.id),q=T&&T.clips[z.ci];if(!q)return null;if(T.type==='music')return{k:'m',o:q,len:q.b-q.a,nm:`${T.name} · ${q.name||''}`};if(T.type==='sub'||T.type==='title')return{k:'t',o:q,len:q.b-q.a,nm:`${T.name} 클립`};return{k:'c',o:q,nm:`${T.name} · ${q.name||''}`}}
  if(['hook','foot','logo','tsub','sub'].includes(z.k)){const o=txObj(z.k,z.id,z.ci);if(!o)return null;const NMS={hook:'상단 제목',foot:'하단 제목',logo:'로고',tsub:'자막',sub:'영상 자막'};return{k:'t',o,len:txLen(o),nm:`${NMS[z.k]} 클립`}}
  return{k:'none',nm:'',why:'이 클립은 조절할 항목이 없어요.'}}
 function adjTgt(){if(selC&&selC.k==='multi'){const L=selC.items.map(adjOne).filter(g=>g&&g.k!=='none');if(!L.length)return{k:'none',nm:'',why:'고른 클립들에 함께 조절할 항목이 없어요.'};const ks=new Set(L.map(g=>g.k));return{k:'multi',items:L,kinds:ks,nm:`${L.length}개 클립 함께 조절`,o:L[0].o,first:L[0]}}
  if(selC)return adjOne(selC);const s=adjT();return s?{k:'v',o:s}:null}
-const AROWS={aVolOn:'vm',aSpd:'v',aPitch:'v',aFi:'vmt',aFo:'vmt',aEqP:'vm',aEqS:'vm',aEq:'vm'};
+const AROWS={aVolOn:'vm',aSpd:'v',aPitch:'v',aFi:'vmt',aFo:'vmt',aEqP:'vm',aEqS:'vm',aEq:'vm',aColP:'vc',aBr:'vc',aCt:'vc',aSa:'vc',aTp:'vc'};
 function adjMusicFill(g){const o=g.o,isT=g.k==='t';$('#adjName').textContent=g.nm;if(!isT){$('#aVolOn').checked=o.volOn!==false;$('#aVol').value=Math.round((o.vol??1)*100);$('#pVol').textContent=Math.round((o.vol??1)*100)+'%'}$('#aFi').max=10;$('#aFo').max=10;$('#aFi').value=o.fi||0;$('#aFo').value=o.fo||0;
  $('#pFi').textContent=(o.fi||0).toFixed(2)+' 초';$('#pFo').textContent=(o.fo||0).toFixed(2)+' 초';$$('#adj input[type=range]').forEach(fillR)}
 window.adjFill=function(){const g=adjTgt(),note=$('#adjNote')||(()=>{const n=document.createElement('p');n.id='adjNote';n.className='adjnote';$('#adjG').after(n);return n})();
@@ -1191,13 +1202,14 @@ window.adjFill=function(){const g=adjTgt(),note=$('#adjNote')||(()=>{const n=doc
  $('#adjG').hidden=kind==='none'||!$('.at[data-at=g]').classList.contains('on');$$('.at').forEach(b=>b.hidden=kind!=='v'&&b.dataset.at==='fx');note.hidden=kind!=='none';
  if(kind==='none'){$('#adjName').textContent=g?g.nm:'';note.textContent=g?g.why:'영상을 넣고 타임라인에서 클립을 고르면 여기서 볼륨·속도·페이드를 조절해요.';$('#adjF').hidden=true;return}
  if(kind==='multi'){$('#adjF').hidden=true;$('.at[data-at=g]').classList.add('on');$('#adjG').hidden=false;const f=g.first;if(f.k==='v'){const s0=f.o;$('#aVolOn').checked=s0.volOn!==false;$('#aVol').value=Math.round((s0.vol??1)*100);$('#pVol').textContent=Math.round((s0.vol??1)*100)+'%';$('#aSpd').value=Math.round(SP(s0)*100);$('#pSpd').textContent=Math.round(SP(s0)*100)+'%';$('#aNorm').checked=!!s0.norm;$('#aPitch').checked=!!s0.pitch;$('#aRev').checked=!!s0.rev;$('#aFi').max=10;$('#aFo').max=10;$('#aFi').value=s0.fi||0;$('#aFo').value=s0.fo||0;$('#pFi').textContent=(s0.fi||0).toFixed(2)+' 초';$('#pFo').textContent=(s0.fo||0).toFixed(2)+' 초';$$('#adj input[type=range]').forEach(fillR)}else adjMusicFill(f);$('#adjName').textContent=g.nm;return}
+ if(kind==='c'){$('#adjF').hidden=true;$('.at[data-at=g]').classList.add('on');$('#adjG').hidden=false;$('#adjName').textContent=g.nm||'';return}
  if(kind==='m'||kind==='t'){$('#adjF').hidden=true;$('.at[data-at=g]').classList.add('on');$('#adjG').hidden=false;adjMusicFill(g);return}
  $('#aFi').max=5;$('#aFo').max=5;const s=g.o;const i=P.scenes.indexOf(s);$('#adjName').textContent=`${i+1}번 조각 · ${s.bg.name||''}`;
  $('#aVolOn').checked=s.volOn!==false;$('#aVol').value=Math.round((s.vol??1)*100);$('#aNorm').checked=!!s.norm;$('#aSpd').value=Math.round(SP(s)*100);$('#aPitch').checked=!!s.pitch;$('#aFi').value=s.fi||0;$('#aFo').value=s.fo||0;$('#aRev').checked=!!s.rev;
  $('#pVol').textContent=pv.vol(s);$('#pSpd').textContent=pv.spd(s);$('#pFi').textContent=pv.fi(s);$('#pFo').textContent=pv.fo(s);$$('#adj input[type=range]').forEach(fillR);
  const fx=[];if(i>0&&s.tr&&s.tr!=='cut')fx.push(['tr',`장면 전환: ${(TRS.find(x=>x[0]===s.tr)||[,'전환'])[1]} (앞 연결)`]);if(s.crop)fx.push(['crop','크롭']);if((s.z||1)>1.001)fx.push(['z',`확대 ${(s.z).toFixed(2)}배`]);
  if(s.volOn===false)fx.push(['volOn','소리 끔']);else if((s.vol??1)!==1)fx.push(['vol',`볼륨 ${pv.vol(s)}`]);if(s.norm)fx.push(['norm','정상화']);if(SP(s)!==1)fx.push(['spd',`속도 ${pv.spd(s)}`]);if(s.pitch)fx.push(['pitch','원음 유지']);
- if(s.fi)fx.push(['fi',`페이드 인 ${pv.fi(s)}`]);if(s.fo)fx.push(['fo',`페이드 아웃 ${pv.fo(s)}`]);if(s.rev)fx.push(['rev','거꾸로']);
+ if(s.fi)fx.push(['fi',`페이드 인 ${pv.fi(s)}`]);if(s.fo)fx.push(['fo',`페이드 아웃 ${pv.fo(s)}`]);if(s.rev)fx.push(['rev','거꾸로']);if(colOn(s.col))fx.push(['col','색감·밝기 조절']);
  $('#adjF').innerHTML=fx.length?fx.map(([k,n])=>`<div class="fxr"><span>${esc(n)}</span><button data-fx="${k}">빼기</button></div>`).join(''):'<p style="color:#8c92a0;margin:8px 0">이 조각에 적용된 효과가 없어요.</p>'};
 
 /* ---- 이퀄라이저 ---- */
@@ -1230,6 +1242,18 @@ $('#aEqD').addEventListener('click',()=>{const o=$('#aEqP').selectedOptions[0];i
 eqUOpts();
 
 {const _af=window.adjFill;window.adjFill=function(){_af();try{eqFill()}catch(_){}}}
+
+/* ---- 색감·밝기 ---- */
+function colTargets(){const g=adjTgt();if(!g||g.k==='none')return[];return (g.k==='multi'?g.items:[g]).filter(it=>it.k==='v'||it.k==='c')}
+const COLK=[['aBr','br','pBr'],['aCt','ct','pCt'],['aSa','sa','pSa'],['aTp','tp','pTp']];
+function colFill(){const L=colTargets();if(!L.length)return;const o=L[0].o.col||{};for(const [id,k,pl] of COLK){const v=o[k]||0;$('#'+id).value=v;$('#'+pl).textContent=(k==='tp'?(v>0?'따뜻 ':v<0?'시원 ':''):(v>0?'+':''))+(k==='tp'?Math.abs(v):v);fillR($('#'+id))}
+ const key=COLK.map(([,k])=>o[k]||0).join(',');const sel=$('#aColP');sel.value=[...sel.options].some(x=>x.value===key)?key:''}
+function colApply(fn){const L=colTargets();if(!L.length)return;adjSnap();for(const it of L){const o={br:0,ct:0,sa:0,tp:0,...(it.o.col||{})};fn(o);it.o.col=colOn(o)?o:undefined}save();cur=-1;redraw();colFill()}
+for(const [id,k] of COLK)$('#'+id).addEventListener('input',e=>colApply(o=>{o[k]=+e.target.value}));
+for(const [id,k] of COLK)$('#'+id).addEventListener('dblclick',()=>colApply(o=>{o[k]=0}));
+$('#aColP').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const n=v.split(',').map(Number);colApply(o=>{o.br=n[0];o.ct=n[1];o.sa=n[2];o.tp=n[3]})});
+$('#aColR').addEventListener('click',()=>colApply(o=>{o.br=o.ct=o.sa=o.tp=0}));
+{const _af2=window.adjFill;window.adjFill=function(){_af2();try{colFill()}catch(_){}}}
 function adjDone(s,re){save();if(re)renderTL();else{scheduleTL()}levels(true);if(!playing)render(t);adjFill()}
 function adjPos(){}
 addEventListener('scroll',adjPos,{passive:true});addEventListener('resize',adjPos);
@@ -1247,7 +1271,7 @@ $('#aFi').oninput=withS((s,el)=>{s.fi=Math.min(+el.value,s.dur/2);adjDone(s)});
 $('#aFo').oninput=withS((s,el)=>{s.fo=Math.min(+el.value,s.dur/2);adjDone(s)});
 $('#aRev').onchange=withS((s,el)=>{if(el.checked&&s.bg.type!=='video'){el.checked=false;return}if(el.checked&&s.dur*SP(s)>30){el.checked=false;cutMsg('거꾸로 재생은 30초 이하 조각에서만 돼요. 가위로 먼저 잘라 주세요.');return}s.rev=el.checked;s._rfKey=null;if(s.rev){makeRev(s);cutMsg('거꾸로 재생은 원래 소리가 꺼져요. 준비하는 중이에요…')}cur=-1;adjDone(s,1)});
 $('#adjF').onclick=e=>{const b=e.target.closest('[data-fx]');if(!b)return;const s=adjT();if(!s)return;snap();const k=b.dataset.fx;
- if(k==='tr')s.tr='cut';else if(k==='z'){s.z=1;s.ox=s.oy=0}else if(k==='crop'){s.crop=null}else if(k==='volOn')s.volOn=true;else if(k==='vol')s.vol=1;else if(k==='norm')s.norm=false;else if(k==='spd'){const span=s.dur*SP(s);s.spd=1;s.dur=+span.toFixed(2)}else if(k==='pitch')s.pitch=false;else if(k==='fi')s.fi=0;else if(k==='fo')s.fo=0;else if(k==='rev')s.rev=false;cur=-1;adjDone(s,1)};
+ if(k==='tr')s.tr='cut';else if(k==='z'){s.z=1;s.ox=s.oy=0}else if(k==='crop'){s.crop=null}else if(k==='volOn')s.volOn=true;else if(k==='vol')s.vol=1;else if(k==='norm')s.norm=false;else if(k==='spd'){const span=s.dur*SP(s);s.spd=1;s.dur=+span.toFixed(2)}else if(k==='pitch')s.pitch=false;else if(k==='fi')s.fi=0;else if(k==='fo')s.fo=0;else if(k==='rev')s.rev=false;else if(k==='col')s.col=undefined;cur=-1;adjDone(s,1)};
 /* ---------- aspect ratio ---------- */
 const RES=[[320,240,'4:3'],[640,480,'4:3'],[1280,720,'16:9'],[1280,960,'4:3'],[1920,1080,'16:9'],[1920,1440,'4:3'],[3840,2160,'16:9'],[4096,2160,'256:135']];
 function arSize(){const L=P.ar==='16:9';cv.width=L?1280:720;cv.height=L?720:1280}

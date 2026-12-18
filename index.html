@@ -1832,6 +1832,54 @@ function mp4Mux(V,A,o){const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&2
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function seekEl(el,tm){return new Promise(res=>{if(!el||!el.duration){res();return}tm=Math.max(0,Math.min(tm,el.duration-.03));if(Math.abs(el.currentTime-tm)<.002&&el.readyState>=2){res();return}let done=false;const f=()=>{if(done)return;done=true;el.removeEventListener('seeked',f);res()};el.addEventListener('seeked',f);setTimeout(f,3000);el.currentTime=tm})}
 async function measureHz(){const a=[];await new Promise(r=>{const f=n=>{a.push(n);if(a.length<12)requestAnimationFrame(f);else r()};requestAnimationFrame(f)});const d=(a[a.length-1]-a[1])/(a.length-2);return d>0?1000/d:60}
+/* ---- 긴 소리 파일을 필요한 부분만 풀기 (메모리 절약) : mp3 · mp4/m4a/mov · wav, 그 밖은 통째로 ---- */
+function PCMR(opt){opt=opt||{};const blobs=new Map(),idx=new Map(),full=new Map(),dctx=new OfflineAudioContext(2,1,48000);
+ const blobOf=src=>{if(!blobs.has(src))blobs.set(src,fetch(src).then(r=>r.blob()));return blobs.get(src)};
+ const fullDec=src=>{if(!full.has(src))full.set(src,blobOf(src).then(b=>b.arrayBuffer()).then(a=>dctx.decodeAudioData(a)).then(ab=>({ab,off:0})).catch(()=>null));return full.get(src)};
+ async function sniff(b){const h=new Uint8Array(await b.slice(0,12).arrayBuffer()),T=String.fromCharCode(...h.slice(4,8));if(String.fromCharCode(h[0],h[1],h[2])==='ID3'||(h[0]===0xFF&&(h[1]&0xE0)===0xE0))return 'mp3';if(String.fromCharCode(...h.slice(0,4))==='RIFF'&&String.fromCharCode(...h.slice(8,12))==='WAVE')return 'wav';if(T==='ftyp'||T==='moov'||T==='mdat'||T==='wide'||T==='free')return 'mp4';return 'other'}
+ async function mp3Idx(blob){const b=new Uint8Array(await blob.arrayBuffer());let p=0;if(b[0]===0x49&&b[1]===0x44&&b[2]===0x33)p=10+((b[6]&127)<<21|(b[7]&127)<<14|(b[8]&127)<<7|(b[9]&127));
+  const B1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320],B2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160],SRt={3:[44100,48000,32000],2:[22050,24000,16000],0:[11025,12000,8000]};
+  const pos=[];let sr=0,spf=0,first=true,lame=false;
+  while(p+4<=b.length){if(b[p]!==0xFF||(b[p+1]&0xE0)!==0xE0){p++;continue}const ver=(b[p+1]>>3)&3,lay=(b[p+1]>>1)&3,bri=b[p+2]>>4,sri=(b[p+2]>>2)&3,pad=(b[p+2]>>1)&1;
+   if(ver===1||lay!==1||bri===0||bri===15||sri===3){p++;continue}const S=SRt[ver][sri],br=(ver===3?B1:B2)[bri]*1000,len=Math.floor((ver===3?144:72)*br/S)+pad;
+   if(len<24||(sr&&S!==sr)){p++;continue}if(pos.length<3&&p+len+1<b.length&&!(b[p+len]===0xFF&&(b[p+len+1]&0xE0)===0xE0)){p++;continue}
+   if(!sr){sr=S;spf=ver===3?1152:576}
+   if(first){first=false;const mono=(b[p+3]>>6)===3,side=ver===3?(mono?17:32):(mono?9:17),q=p+4+side,tag=String.fromCharCode(b[q],b[q+1],b[q+2],b[q+3]);if(tag==='Xing'||tag==='Info'){lame=true;p+=len;continue}}
+   pos.push(p);p+=len}
+  pos.push(Math.min(p,b.length));return pos.length>3?{sr,spf,lame,pos:Float64Array.from(pos),n:pos.length-1}:null}
+ async function mp4Idx(blob){if(!window.AudioDecoder)return null;const rd=async(o,n)=>new Uint8Array(await blob.slice(o,o+n).arrayBuffer()),U32=(b,o)=>((b[o]<<24)>>>0)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3],U64=(b,o)=>U32(b,o)*4294967296+U32(b,o+4),T=(b,o)=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);
+  let pos=0,M=null,g=0;while(pos+8<=blob.size&&g++<200){const h=await rd(pos,16);let sz=U32(h,0),hl=8;const ty=T(h,4);if(sz===1){sz=U64(h,8);hl=16}else if(sz===0)sz=blob.size-pos;if(sz<8)return null;if(ty==='moov'){if(sz>200*1048576)return null;M=await rd(pos,sz);M.hl=hl;break}pos+=sz}if(!M)return null;
+  const boxes=(s0,e0)=>{const out=[];let p=s0;while(p+8<=e0){let sz=U32(M,p),hl=8;const ty=T(M,p+4);if(sz===1){sz=U64(M,p+8);hl=16}else if(sz===0)sz=e0-p;if(sz<8||p+sz>e0)break;out.push({ty,s:p+hl,e:p+sz});p+=sz}return out},kid=(b,ty)=>b&&boxes(b.s,b.e).find(x=>x.ty===ty);
+  let tr=null;for(const t of boxes(M.hl,M.length).filter(b=>b.ty==='trak')){const md=kid(t,'mdia'),hd=kid(md,'hdlr');if(hd&&T(M,hd.s+8)==='soun'){tr={t,md,mdhd:kid(md,'mdhd'),stbl:kid(kid(md,'minf'),'stbl')};break}}if(!tr||!tr.stbl)return null;
+  const st=tr.stbl,sd=kid(st,'stsd');if(!sd)return null;const es=sd.s+8;if(T(M,es+4)!=='mp4a')return null;
+  let asc=null,oti=0x40;for(let i=es+8;i<Math.min(sd.e-4,es+400);i++)if(T(M,i)==='esds'){let p=i+8;const len=()=>{let n=0;for(let k=0;k<4;k++){const c=M[p++];n=(n<<7)|(c&127);if(!(c&128))break}return n};
+   while(p<sd.e){const tag=M[p++],l=len();if(tag===3){p+=2;const f=M[p++];if(f&128)p+=2;if(f&64)p+=1+M[p];if(f&32)p+=2}else if(tag===4){oti=M[p];p+=13}else if(tag===5){asc=M.slice(p,p+l);break}else p+=l}break}
+  if(oti!==0x40||!asc||asc.length<2)return null;const aot=asc[0]>>3,fi=((asc[0]&7)<<1)|(asc[1]>>7),chc=(asc[1]>>3)&15,FR=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
+  const sr=FR[fi]||((U32(M,es+8+24)>>>16)||44100),nch=Math.min(2,chc||2);
+  const sz=kid(st,'stsz'),sc=kid(st,'stsc'),co=kid(st,'stco')||kid(st,'co64'),c64=co&&T(M,co.s-4)==='co64';if(!sz||!sc||!co)return null;
+  const fixed=U32(M,sz.s+4),cnt=U32(M,sz.s+8),nco=U32(M,co.s+4),nsc=U32(M,sc.s+4);const off=new Float64Array(cnt),size=new Uint32Array(cnt);
+  let si=0;for(let e=0;e<nsc&&si<cnt;e++){const first=U32(M,sc.s+8+e*12),spc=U32(M,sc.s+12+e*12),next=e+1<nsc?U32(M,sc.s+8+(e+1)*12):nco+1;for(let ch=first;ch<next&&si<cnt;ch++){let o=c64?U64(M,co.s+8+(ch-1)*8):U32(M,co.s+8+(ch-1)*4);for(let k=0;k<spc&&si<cnt;k++,si++){const n=fixed||U32(M,sz.s+12+si*4);off[si]=o;size[si]=n;o+=n}}}
+  let shift=0;const ed=kid(tr.t,'edts'),el=ed&&kid(ed,'elst');if(el&&tr.mdhd){const v=M[el.s],n=U32(M,el.s+4),ts=M[tr.mdhd.s]===1?U32(M,tr.mdhd.s+20):U32(M,tr.mdhd.s+12);if(n>=1&&ts){const mt=v===1?U64(M,el.s+16):U32(M,el.s+12);if(mt>0&&mt<0x7fffffff)shift=mt/ts}}
+  const cfg={codec:'mp4a.40.'+(aot===5||aot===29?2:aot),sampleRate:sr,numberOfChannels:chc||2,description:asc};try{const s=await AudioDecoder.isConfigSupported(cfg);if(!s||!s.supported)return null}catch(_){return null}
+  return {sr,nch,cnt,off,size,cfg,shift}}
+ async function mp4Range(blob,I,s0,s1){const per=1024/I.sr,k0=Math.max(0,Math.floor((s0+I.shift)/per)-2),k1=Math.min(I.cnt,Math.ceil((s1+I.shift)/per)+2);if(k1<=k0)return null;
+  let lo=Infinity,hi=0;for(let k=k0;k<k1;k++){lo=Math.min(lo,I.off[k]);hi=Math.max(hi,I.off[k]+I.size[k])}if(hi-lo>256*1048576)return null;const data=new Uint8Array(await blob.slice(lo,hi).arrayBuffer());
+  const outs=[];let rate=0,err=null;const dec=new AudioDecoder({output:a=>{try{const n=a.numberOfFrames,c=Math.min(2,a.numberOfChannels),L=new Float32Array(n),R=c>1?new Float32Array(n):L;a.copyTo(L,{planeIndex:0,format:'f32-planar'});if(c>1)a.copyTo(R,{planeIndex:1,format:'f32-planar'});rate=a.sampleRate||I.sr;outs.push({ts:a.timestamp,L,R})}catch(e){err=e}finally{a.close()}},error:e=>err=e});
+  dec.configure(I.cfg);for(let k=k0;k<k1;k++){dec.decode(new EncodedAudioChunk({type:'key',timestamp:Math.round(k*per*1e6),data:data.subarray(I.off[k]-lo,I.off[k]-lo+I.size[k])}));if(dec.decodeQueueSize>64)await new Promise(r=>dec.addEventListener('dequeue',r,{once:true}))}
+  await dec.flush();dec.close();if(err||!outs.length)return null;const t0=k0*per,len=Math.ceil((k1-k0)*per*rate)+4096,ab=new AudioBuffer({length:len,numberOfChannels:2,sampleRate:rate}),L=ab.getChannelData(0),R=ab.getChannelData(1);
+  for(const o of outs){const p=Math.round((o.ts/1e6-t0)*rate);if(p<0||p>=len)continue;const n=Math.min(o.L.length,len-p);L.set(o.L.subarray(0,n),p);R.set(o.R.subarray(0,n),p)}return {ab,off:t0-I.shift}}
+ async function wavIdx(blob){const h=new Uint8Array(await blob.slice(0,Math.min(blob.size,65536)).arrayBuffer()),dv=new DataView(h.buffer);let p=12,fmt=null,data=null;while(p+8<=h.length){const id=String.fromCharCode(h[p],h[p+1],h[p+2],h[p+3]),sz=dv.getUint32(p+4,true);if(id==='fmt ')fmt=h.slice(p,p+8+sz);if(id==='data'){data={s:p+8,n:Math.min(sz,blob.size-p-8)};break}p+=8+sz+(sz&1)}
+  if(!fmt||!data)return null;const fd=new DataView(fmt.buffer),ba=fd.getUint16(20,true),sr=fd.getUint32(12,true);return ba&&sr?{fmt,data,ba,sr}:null}
+ async function wavRange(blob,I,s0,s1){const f0=Math.max(0,Math.floor(s0*I.sr)),f1=Math.min(I.data.n/I.ba|0,Math.ceil(s1*I.sr));if(f1<=f0)return null;const body=await blob.slice(I.data.s+f0*I.ba,I.data.s+f1*I.ba).arrayBuffer(),hd=new Uint8Array(12+I.fmt.length+8),dv=new DataView(hd.buffer);
+  hd.set([82,73,70,70],0);dv.setUint32(4,4+I.fmt.length+8+body.byteLength,true);hd.set([87,65,86,69],8);hd.set(I.fmt,12);hd.set([100,97,116,97],12+I.fmt.length);dv.setUint32(16+I.fmt.length,body.byteLength,true);
+  const ab=await dctx.decodeAudioData(await new Blob([hd,body]).arrayBuffer());return {ab,off:f0/I.sr}}
+ async function get(src,s0,s1){s0=Math.max(0,s0);try{const blob=await blobOf(src);if(blob.size<(opt.min??12*1048576))return fullDec(src);if(!idx.has(src))idx.set(src,(async()=>{const k=await sniff(blob);if(k==='mp3')return {k,I:await mp3Idx(blob)};if(k==='mp4')return {k,I:await mp4Idx(blob)};if(k==='wav')return {k,I:await wavIdx(blob)};return {k,I:null}})().catch(()=>({k:'other',I:null})));
+   const {k,I}=await idx.get(src);if(!I)return fullDec(src);
+   if(k==='mp3'){const kk0=Math.max(0,Math.floor(s0*I.sr/I.spf)-3),kk1=Math.min(I.n,Math.ceil(s1*I.sr/I.spf)+2);if(kk1<=kk0)return null;const ab=await dctx.decodeAudioData(await blob.slice(I.pos[kk0],I.pos[kk1]).arrayBuffer());return {ab,off:kk0*I.spf/I.sr-(I.lame?1105/I.sr:0)}}
+   if(k==='mp4'){const r=await mp4Range(blob,I,s0,s1);return r||fullDec(src)}
+   if(k==='wav'){const r=await wavRange(blob,I,s0,s1);return r||fullDec(src)}}catch(e){console.warn('pcm range',e)}return fullDec(src)}
+ return {get,clear(){full.clear()}}}
+window.__PCMR=PCMR;
 async function fastExport(w,h){
  if(!window.VideoEncoder||!window.AudioEncoder||!window.VideoFrame||!window.AudioData||!window.OfflineAudioContext||!('requestVideoFrameCallback' in HTMLVideoElement.prototype))return null;
  if(P.scenes.some(s=>s.bg.type==='video'&&SP(s)!==1&&s.pitch))return null;
@@ -1845,19 +1893,17 @@ async function fastExport(w,h){
  $('#outMsg').textContent='';
  /* audio, rendered offline */
  /* audio: decode each source once, then render & encode in 30-second pieces (keeps memory low for long videos) */
- const SR=48000,cache=new Map(),dctx=new OfflineAudioContext(2,1,SR);
- const dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>dctx.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
- const SCS=[];{let S=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el&&!sc.rev&&sc.volOn!==false&&!P.vmute){const ab=await dec(el.src);if(ab)SCS.push({sc,S,ab})}S+=sc.dur}}
- const AI=audItems().filter(it=>!(P.mmute&&P.bgm&&it.src===P.bgm.el.src&&MS().length));for(const it of AI)it.ab=await dec(it.src);
- cache.clear();
+ const SR=48000,PR=PCMR();
+ const SCS=[];{let S=0;for(const sc of P.scenes){S+=sc.gap||0;const el=sc.bg.el;if(sc.bg.type==='video'&&el&&!sc.rev&&sc.volOn!==false&&!P.vmute)SCS.push({sc,S,src:el.src});S+=sc.dur}}
+ const AI=audItems().filter(it=>!(P.mmute&&P.bgm&&it.src===P.bgm.el.src&&MS().length));
  const endF=x=>Math.max(0,Math.min(1,T-x));
- function schedWin(oc,A,B){
-  for(const {sc,S,ab} of SCS){const o0=Math.max(A,S),o1=Math.min(B,S+sc.dur);if(o1<=o0+1e-6)continue;const src=oc.createBufferSource();src.buffer=ab;src.playbackRate.value=SP(sc);const g=oc.createGain(),base=(P.ov??1)*(sc.vol??1)*(sc.norm&&sc.bg.pmax?Math.min(4,.95/sc.bg.pmax):1),fi=Math.min(sc.fi||0,sc.dur),fo=Math.min(sc.fo||0,sc.dur);
+ async function schedWin(oc,A,B){
+  for(const {sc,S,src:SRC} of SCS){const o0=Math.max(A,S),o1=Math.min(B,S+sc.dur);if(o1<=o0+1e-6)continue;const s0=(sc.in||0)+(o0-S)*SP(sc),s1=s0+(o1-o0)*SP(sc),pc=await PR.get(SRC,s0-.1,s1+.1);if(!pc||!pc.ab)continue;const src=oc.createBufferSource();src.buffer=pc.ab;src.playbackRate.value=SP(sc);const g=oc.createGain(),base=(P.ov??1)*(sc.vol??1)*(sc.norm&&sc.bg.pmax?Math.min(4,.95/sc.bg.pmax):1),fi=Math.min(sc.fi||0,sc.dur),fo=Math.min(sc.fo||0,sc.dur);
    const fv=x=>base*Math.max(0,Math.min(1,fi?x/fi:1,fo?(sc.dur-x)/fo:1))*vEnvAt(sc,x);g.gain.setValueAtTime(fv(o0-S),o0-A);for(let x=o0+.05;x<o1;x+=.05)g.gain.linearRampToValueAtTime(fv(x-S),x-A);g.gain.linearRampToValueAtTime(fv(o1-S),o1-A);
-   if(!eqFlat(sc.eq)){const q=mkEq(oc,sc.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(o0-A,(sc.in||0)+(o0-S)*SP(sc),(o1-o0)*SP(sc))}
-  for(const it of AI){if(!it.ab)continue;const o0=Math.max(A,it.a),o1=Math.min(B,it.a+it.len,T);if(o1<=o0+1e-6)continue;const src=oc.createBufferSource();src.buffer=it.ab;const g=oc.createGain(),v=x=>it.val(x)*endF(x);
+   if(!eqFlat(sc.eq)){const q=mkEq(oc,sc.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(o0-A,Math.max(0,s0-pc.off),(o1-o0)*SP(sc))}
+  for(const it of AI){const o0=Math.max(A,it.a),o1=Math.min(B,it.a+it.len,T);if(o1<=o0+1e-6)continue;const s0=it.in+(o0-it.a),pc=await PR.get(it.src,s0-.1,s0+(o1-o0)+.1);if(!pc||!pc.ab)continue;const src=oc.createBufferSource();src.buffer=pc.ab;const g=oc.createGain(),v=x=>it.val(x)*endF(x);
    g.gain.setValueAtTime(v(o0),o0-A);for(let x=o0+.05;x<o1;x+=.05)g.gain.linearRampToValueAtTime(v(x),x-A);g.gain.linearRampToValueAtTime(v(o1),o1-A);
-   if(!eqFlat(it.eq)){const q=mkEq(oc,it.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(o0-A,it.in+(o0-it.a),o1-o0)}}
+   if(!eqFlat(it.eq)){const q=mkEq(oc,it.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(o0-A,Math.max(0,s0-pc.off),o1-o0)}}
 
  /* encoders */
  let err=null;const VT={kind:'v',ts:FPS*1000,s:[],desc:null,pieces:[],pend:[],pn:0},AT={kind:'a',ts:48000,s:[],desc:null,codec:ac2.codec==='opus'?'opus':'aac',pieces:[],pend:[],pn:0};
@@ -1865,11 +1911,11 @@ async function fastExport(w,h){
  const cp=c=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);return b},dsc=d=>d?new Uint8Array(d.buffer?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d):null;
  const ve=new VideoEncoder({output:(c,m)=>{if(m&&m.decoderConfig&&m.decoderConfig.description&&!VT.desc)VT.desc=dsc(m.decoderConfig.description);{const b=cp(c);VT.s.push({n:b.length,d:1000,k:c.type==='key'});keep(VT,b)}},error:e=>err=e});ve.configure(vc);
  const ae=new AudioEncoder({output:(c,m)=>{if(m&&m.decoderConfig&&m.decoderConfig.description&&!AT.desc)AT.desc=dsc(m.decoderConfig.description);{const b=cp(c);AT.s.push({n:b.length,d:Math.max(1,Math.round((c.duration||0)*48000/1e6))||1024});keep(AT,b)}},error:e=>err=e});ae.configure(ac2);
- {const NT=Math.max(1,Math.ceil(T*SR)),CHN=30*SR;for(let o0=0;o0<NT&&!cancelled;o0+=CHN){const n=Math.min(CHN,NT-o0),A=o0/SR,oc=new OfflineAudioContext(2,n,SR);schedWin(oc,A,A+n/SR);const mixd=await oc.startRendering();
+ {const NT=Math.max(1,Math.ceil(T*SR)),CHN=30*SR;for(let o0=0;o0<NT&&!cancelled;o0+=CHN){const n=Math.min(CHN,NT-o0),A=o0/SR,oc=new OfflineAudioContext(2,n,SR);await schedWin(oc,A,A+n/SR);const mixd=await oc.startRendering();
    const L=mixd.getChannelData(0),Rr=mixd.numberOfChannels>1?mixd.getChannelData(1):L,step=4800;for(let o=0;o<n;o+=step){const k=Math.min(step,n-o),buf=new Float32Array(k*2);buf.set(L.subarray(o,o+k),0);buf.set(Rr.subarray(o,o+k),k);const ad=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:k,numberOfChannels:2,timestamp:Math.round((o0+o)/SR*1e6),data:buf});ae.encode(ad);ad.close()}
    while(ae.encodeQueueSize>8&&!err)await new Promise(r=>setTimeout(r,5))}}
  if(cancelled)return 'cancel';
- for(const x of SCS)x.ab=null;for(const it of AI)it.ab=null;
+ PR.clear();
  const aDone=ae.flush();
  /* video frames */
  let i=0;const hz=await measureHz(),RATE=Math.max(1,Math.min(4,Math.floor(hz/FPS*.85*10)/10));
@@ -1989,9 +2035,12 @@ function wavEncode(chs,sr){const n=chs[0].length,nc=chs.length,b=new ArrayBuffer
 function audItems(){const I=[];if(P.bgm&&P.bgm.el)for(const b of MS())I.push({src:P.bgm.el.src,eq:b.eq,a:b.a,in:b.in||0,len:b.len,val:x=>(P.vol??1)*envAt(x)*mFade(b,Math.min(x,b.a+b.len-1e-4))});
  for(const T of P.xtr||[])if(T.type==='music'&&T.on!==false)for(const q of T.clips)if(q.src&&q.b>q.a)I.push({src:q.src,eq:q.eq,a:q.a,in:q.in||0,len:q.b-q.a,val:x=>xFade(q,Math.min(x,q.b-1e-4))});return I}
 async function mixItems(oc,I,A,B,dec,endF){for(const it of I){const a=it.a,len=Math.min(it.len,B-a);if(len<=0)continue;const ab=await dec(it.src);if(!ab)continue;const src=oc.createBufferSource();src.buffer=ab;const g=oc.createGain(),v=x=>it.val(x)*(endF?endF(x):1);g.gain.setValueAtTime(v(a),a-A);for(let x=a+.05;x<a+len;x+=.05)g.gain.linearRampToValueAtTime(v(x),x-A);g.gain.linearRampToValueAtTime(v(a+len),a+len-A);if(!eqFlat(it.eq)){const q=mkEq(oc,it.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(a-A,it.in,len)}}
-async function renderMusic(){const I=audItems();if(!I.length)return null;const A=Math.min(...I.map(g=>g.a)),B=Math.max(...I.map(g=>g.a+g.len)),SR=48000;
- const oc=new OfflineAudioContext(2,Math.max(1,Math.ceil((B-A)*SR)),SR),cache=new Map(),dec=src=>{if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).catch(()=>null));return cache.get(src)};
- await mixItems(oc,I,A,B,dec);const r=await oc.startRendering();return [r.getChannelData(0),r.getChannelData(1)]}
+async function renderMusic(){const I=audItems();if(!I.length)return null;const A0=Math.min(...I.map(g=>g.a)),B0=Math.max(...I.map(g=>g.a+g.len)),SR=48000,NT=Math.max(1,Math.ceil((B0-A0)*SR)),L=new Float32Array(NT),Rr=new Float32Array(NT),PR=PCMR(),CH=30*SR;
+ for(let o0=0;o0<NT;o0+=CH){if(cancelled)return null;const n=Math.min(CH,NT-o0),A=A0+o0/SR,B=A+n/SR,oc=new OfflineAudioContext(2,n,SR);
+  for(const it of I){const a=Math.max(A,it.a),b=Math.min(B,it.a+it.len);if(b<=a+1e-6)continue;const s0=it.in+(a-it.a),pc=await PR.get(it.src,s0-.1,s0+(b-a)+.1);if(!pc||!pc.ab)continue;const src=oc.createBufferSource();src.buffer=pc.ab;const g=oc.createGain();
+   g.gain.setValueAtTime(it.val(a),a-A);for(let x=a+.05;x<b;x+=.05)g.gain.linearRampToValueAtTime(it.val(x),x-A);g.gain.linearRampToValueAtTime(it.val(b),b-A);if(!eqFlat(it.eq)){const q=mkEq(oc,it.eq);src.connect(q.in);q.out.connect(g)}else src.connect(g);g.connect(oc.destination);src.start(a-A,Math.max(0,s0-pc.off),b-a)}
+  const r=await oc.startRendering();L.set(r.getChannelData(0),o0);Rr.set(r.getChannelData(1),o0);try{etaSet(Math.min(.5,(o0+n)/NT*.5),null)}catch(_){}}
+ PR.clear();return [L,Rr]}
 async function musicExport(fmt){if(!audItems().length){$('#outMsg').textContent='먼저 음악 트랙에 음악을 넣어 주세요.';return}
  pause();cancelled=false;lock(true);$('#saveBtn').hidden=true;$('#outV').style.display='none';$('#outMsg').textContent='음악을 만드는 중…';$('#eta').hidden=false;window.recT0=performance.now();etaSet(0,null);
  let blob=null;try{const ch=await renderMusic();if(ch&&!cancelled){if(fmt==='wav'){etaSet(1,0);blob=wavEncode(ch,48000)}else{const u=await mp3Encode(ch,48000,192,f=>etaSet(f,null),()=>cancelled);if(u)blob=new Blob([u],{type:'audio/mpeg'})}}}catch(e){console.warn('music export failed',e)}
@@ -2132,7 +2181,7 @@ $('#tSave').onclick=e=>projSave(e.shiftKey);$('#tOpen').onclick=()=>projIn.click
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!D.hidden)close()});
  D.onclick=e=>{const b=e.target.closest('[data-fm]');if(!b)return;close();const a=b.dataset.fm;if(a==='save')projSave(false);else if(a==='saveas')projSave(true);else if(a==='open')projIn.click()}}
 window.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(k==='s'){e.preventDefault();projSave(e.shiftKey)}else if(k==='o'){e.preventDefault();projIn.click()}},true);
-window.__proj={blob:projBlob,open:projOpen};
+window.__proj={blob:projBlob,open:projOpen};window.__P=()=>P;
 
 /* ---------- start ---------- */
 renderList();renderEd();seek(.9);

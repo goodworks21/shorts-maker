@@ -1828,7 +1828,8 @@ function expDone(blob,ext,w,h){outBlob=blob;outExt=ext;window._etaK=.03;window._
   else{const v=$('#outV');v.src=URL.createObjectURL(outBlob);v.style.display='block';$('#saveBtn').hidden=false}})}
 /* ---- fast export: WebCodecs + own MP4 writer ---- */
 function mp4Mux(V,A,o){const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],str=t=>[...t].map(c=>c.charCodeAt(0));
- const box=(t,...parts)=>{const body=[];for(const p of parts)for(const x of (p instanceof Uint8Array?Array.from(p):p))body.push(x);return [...u32(body.length+8),...str(t),...body]};
+ const cat=L=>{const o=[];for(const a of L)for(let i=0;i<a.length;i++)o.push(a[i]);return o};
+ const box=(t,...parts)=>{let n=8;for(const p of parts)n+=p.length;const out=new Array(n),h=u32(n),ty=str(t);for(let i=0;i<4;i++){out[i]=h[i];out[4+i]=ty[i]}let k=8;for(const p of parts)for(let i=0;i<p.length;i++)out[k++]=p[i];return out};
  const full=(t,v,f,...parts)=>box(t,[v,f>>16&255,f>>8&255,f&255],...parts);
  const mat=[...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x40000000)];
  const dur=Math.round(o.T*1000);
@@ -1843,12 +1844,12 @@ function mp4Mux(V,A,o){const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&2
    else{const asc=tr.desc&&tr.desc.length?Array.from(tr.desc):[0x11,0x90],dsi=[5,asc.length,...asc],dcd=[4,13+dsi.length,0x40,0x15,0,0,0,...u32(160000),...u32(160000),...dsi],esd=[3,3+dcd.length+3,...u16(1),0,...dcd,6,1,2];entry=aud('mp4a',full('esds',0,0,esd))}}
   const stsd=full('stsd',0,0,u32(1),entry);
   const runs=[];for(const x of tr.s){const l=runs[runs.length-1];if(l&&l[1]===x.d)l[0]++;else runs.push([1,x.d])}
-  const stts=full('stts',0,0,u32(runs.length),...runs.map(r=>[...u32(r[0]),...u32(r[1])]));
+  const stts=full('stts',0,0,u32(runs.length),cat(runs.map(r=>[...u32(r[0]),...u32(r[1])])));
   const keys=tr.s.map((x,i)=>x.k?i+1:0).filter(Boolean);
-  const stss=isV?full('stss',0,0,u32(keys.length),...keys.map(u32)):[];
+  const stss=isV?full('stss',0,0,u32(keys.length),cat(keys.map(u32))):[];
   const stsc=full('stsc',0,0,u32(1),u32(1),u32(1),u32(1));
-  const stsz=full('stsz',0,0,u32(0),u32(n),...tr.s.map(x=>u32(x.n??x.b.length)));
-  const big=offs.length&&offs[offs.length-1]>4e9;const stco=big?full('co64',0,0,u32(n),...offs.map(v=>[...u32(Math.floor(v/4294967296)),...u32(v>>>0)])):full('stco',0,0,u32(n),...offs.map(v=>u32(v)));
+  const stsz=full('stsz',0,0,u32(0),u32(n),cat(tr.s.map(x=>u32(x.n??x.b.length))));
+  const big=offs.length&&offs[offs.length-1]>4e9;const stco=big?full('co64',0,0,u32(n),cat(offs.map(v=>[...u32(Math.floor(v/4294967296)),...u32(v>>>0)]))):full('stco',0,0,u32(n),cat(offs.map(v=>u32(v))));
   const stbl=box('stbl',stsd,stts,stss,stsc,stsz,stco);
   const minf=box('minf',isV?full('vmhd',0,1,u16(0),u16(0),u16(0),u16(0)):full('smhd',0,0,u16(0),u16(0)),box('dinf',full('dref',0,0,u32(1),full('url ',0,1))),stbl);
   return box('trak',tkhd,box('mdia',mdhd,hdlr,minf))}
@@ -2104,7 +2105,9 @@ $('#goExp').onclick=async()=>{
   if(res==='cancel'||cancelled){lock(false);arSize();redraw();$('#eta').hidden=true;$('#outMsg').textContent='저장을 취소했어요.';$('#pg').style.width='0';window._etaK=null;return}
   if(res&&res.streamed){lock(false);arSize();t=0;redraw();$('#eta').hidden=true;window._etaK=null;$('#pg').style.width='0';if(!(HM()&&fsLoc)&&res.fh)sttKV('lastOut',res.fh).catch(()=>{});saveH=null;$('#expDlg').hidden=true;cutMsg(`영상을 저장했어요: ${res.where} (${(res.size/1048576).toFixed(1)}MB · ${w}×${h})`);return}
   if(res){lock(false);arSize();t=0;redraw();expDone(res,'mp4',w,h);return}
-  lock(false);arSize();redraw();$('#eta').hidden=true;$('#pg').style.width='0';window._etaK=null;const rr=document.querySelector('input[name=xm][value=rt]');if(rr)rr.checked=true;xmHintUI();
+  lock(false);arSize();redraw();$('#eta').hidden=true;$('#pg').style.width='0';window._etaK=null;
+  if(why){$('#outMsg').textContent=`빠른 저장 중 문제가 생겨 저장하지 못했어요${why}. 이 문구를 알려 주시면 고칠게요. 실시간 저장으로 하려면 [● 실시간 저장]을 고르고 [저장]을 누르세요.`;return}
+  const rr=document.querySelector('input[name=xm][value=rt]');if(rr)rr.checked=true;xmHintUI();
   $('#outMsg').textContent=`이 영상은 빠른 저장을 쓸 수 없어요${why}. 실시간 저장으로 바꿨어요 — 약 ${fmt(total())} 걸리고, 그동안 이 창을 열어 두어야 해요. 준비되면 [저장]을 다시 누르세요.`;return}
  if(!window.MediaRecorder||!cv.captureStream){lock(false);$('#eta').hidden=true;$('#outMsg').textContent='이 브라우저는 영상 만들기를 지원하지 않아요. 최신 Chrome·Edge에서 열어 주세요.';return}
  const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];

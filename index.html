@@ -1840,7 +1840,7 @@ async function finishSave(){const name=outFile()+'.'+outExt;
  try{await dl.save({filename:name,data:outBlob});return name}
  catch(e){$('#outMsg').textContent=e&&e.code==='declined'?'저장을 취소했어요. [다시 저장]을 누르면 다시 저장해요.':e&&e.code==='rate_limited'?'잠시 뒤 [다시 저장]을 눌러 주세요.':'저장하지 못했어요. [다시 저장]을 누르거나 아래 영상을 우클릭해 저장해 보세요.';return false}}
 function expDone(blob,ext,w,h){outBlob=blob;outExt=ext;window._etaK=.03;window._etaB=.97;window._etaTail=0;const st=$('#etaStage');if(st)st.textContent='파일에 쓰는 중';$('#outMsg').textContent='';etaSet(0,1);
- finishSave().then(ok=>{$('#eta').hidden=true;window._etaK=null;if(ok){$('#expDlg').hidden=true;$('#pg').style.width='0';$('#outMsg').textContent='';$('#outV').style.display='none';const lf=window._locFail;window._locFail=null;const sh=window._lastShort;window._lastShort=null;cutMsg((lf?`저장 폴더에 쓰지 못해(${lf}) 다운로드 폴더에 저장했어요: `:w?'영상을 저장했어요: ':'음악을 저장했어요: ')+`${ok} (${(outBlob.size/1048576).toFixed(1)}MB${w?` · ${w}×${h}`:''})`+(sh!=null&&w?` — 끝까지 다 담기지 않았어요(${fmt(sh)}까지)`:''))}
+ finishSave().then(ok=>{$('#eta').hidden=true;window._etaK=null;if(ok){$('#expDlg').hidden=true;$('#pg').style.width='0';$('#outMsg').textContent='';$('#outV').style.display='none';const lf=window._locFail;window._locFail=null;const sh=window._lastShort;window._lastShort=null;cutMsg((lf?`저장 폴더에 쓰지 못해(${lf}) 다운로드 폴더에 저장했어요: `:w?'영상을 저장했어요: ':'음악을 저장했어요: ')+`${ok} (${(outBlob.size/1048576).toFixed(1)}MB${w?` · ${w}×${h}`:''})`+(sh!=null&&w?` — 끝까지 다 담기지 않았어요(${fmt(sh)}까지)`:'')+(w&&window._expHold>.5?` · 원본 영상에서 장면을 읽지 못한 ${window._expHold.toFixed(1)}초는 바로 앞 장면으로 채웠어요`:''));window._expHold=0}
   else{const v=$('#outV');v.src=URL.createObjectURL(outBlob);v.style.display='block';$('#saveBtn').hidden=false}})}
 /* ---- fast export: WebCodecs + own MP4 writer ---- */
 function mp4Mux(V,A,o){const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],str=t=>[...t].map(c=>c.charCodeAt(0));
@@ -1992,10 +1992,10 @@ async function fastExport(w,h){
     cb=el.requestVideoFrameCallback(onF)};
    const wd=setInterval(()=>{if(cancelled||err){fin();return}if(document.hidden){last=performance.now();return}if(!waiting&&el.paused&&!el.ended)el.play().catch(()=>{});if(performance.now()-last>4000){stalls++;fin()}},250);
    el.onended=()=>{setTimeout(fin,50)};cb=el.requestVideoFrameCallback(onF);el.play().catch(fin)});el.onended=null}
- window.recT0=performance.now();let stalls=0,noProg=0;
+ window.recT0=performance.now();window._expHold=0;let stalls=0,noProg=0;
  while(i<N&&!cancelled&&!err){const tt=i/FPS,VTt=vTot(),r=at(tt);
   if(r){for(const j of [r.i,r.i+1])if(trOn(j))await trPrep(j)}
-  if(r&&tt<VTt-1e-6&&r.s.bg.type==='video'&&!r.s.rev&&r.s.bg.el&&r.s.bg.el.duration){const before=i;await drive(r.i);if(i===before){if(++noProg>=3){const e=new Error('stall');e.code='stall';e.at=tt;await skAbort();throw e}if(xActive(tt))await xPrep(tt);emit(tt)}else noProg=0;await qWait();continue}
+  if(r&&tt<VTt-1e-6&&r.s.bg.type==='video'&&!r.s.rev&&r.s.bg.el&&r.s.bg.el.duration){const before=i;await drive(r.i);if(i===before){if(++noProg>=3){/* 재생으로 장면을 못 얻으면 한 장씩 찾아가며 이어 만든다 (영상 끝부분·고장난 구간) */const sc=r.s,el=sc.bg.el,S0=startOf(r.i),S1=S0+sc.dur;el.pause();let n0=i;while(i<N&&i/FPS<S1-1e-6&&!cancelled&&!err){const t2=i/FPS;try{await withTO(seekEl(el,srcT(sc,t2-S0)),1500,null)}catch(_){}if(xActive(t2))await xPrep(t2);emit(t2);if(i%5===0)await qWait()}window._expHold=(window._expHold||0)+(i-n0)/FPS;noProg=0;continue}if(xActive(tt))await xPrep(tt);emit(tt)}else noProg=0;await qWait();continue}
   if(xActive(tt))await xPrep(tt);emit(tt);if(i%10===0)await qWait()}
  for(const o of saved){o.el.muted=o.m;o.el.playbackRate=o.r;o.el.pause()}for(const c of xEls){c.el.pause()}
  if(cancelled){try{ve.close();ae.close()}catch(_){}await skAbort();return 'cancel'}
